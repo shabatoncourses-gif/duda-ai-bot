@@ -356,6 +356,14 @@ function _filterInstitutionsBySpecificTermCore(institutions, message, fieldOwnKe
     const sfData = loadJSON('study-fields.json');
     const sfList = Array.isArray(sfData) ? sfData : (sfData && (sfData.fields || sfData.studyFields)) || [];
     const seenP = new Set();
+    // מילות שם התחום הנוכחי (מזוהה לפי מילת-המפתח הראשונה) — ביטוי שכולו מילות שם-התחום ("העצמה אישית"
+    // בתחום "העצמה והתפתחות אישית") הוא שם התחום ולא מונח מצמצם.
+    const ownFieldNameWords = new Set();
+    {
+      const ownFirst = String((fieldOwnKeywords || [])[0] || '').toLowerCase().trim();
+      const ownField = ownFirst && sfList.find(f => String((f.keywords || [])[0] || '').toLowerCase().trim() === ownFirst);
+      if (ownField && ownField.name) for (const w of (String(ownField.name).toLowerCase().match(/[\u05D0-\u05EA]{2,}/g) || [])) ownFieldNameWords.add(w);
+    }
     for (const f of sfList) {
       for (const k of (f.keywords || [])) {
         const kl = String(k).toLowerCase().trim();
@@ -365,6 +373,10 @@ function _filterInstitutionsBySpecificTermCore(institutions, message, fieldOwnKe
           // רמת תואר ("תואר שני", "תואר ראשון בחינוך") היא תנאי/רמה ולא נושא —
           // מוציאים אותה מהטקסט אבל לא משתמשים בה כמונח מצמצם.
           if (/^תואר\s+(?:ראשון|שני|שלישי)(?:\s|$)/.test(kl)) degreePhrases.push(kl);
+          // שם התחום עצמו ("רפואה משלימה") אינו מונח מצמצם — מי שביקשה את התחום רוצה את כל מוסדותיו,
+          // לא רק את אלה שהצירוף מופיע בתיאור שלהם (נצפה: "קורסי רפואה משלימה" הציג מוסד אחד מתוך 6).
+          else if (kl === String((fieldOwnKeywords || [])[0] || '').toLowerCase().trim() ||
+                   (ownFieldNameWords.size > 0 && kl.split(/\s+/).every(w => ownFieldNameWords.has(w)))) degreePhrases.push(kl);
           else {
             // מגינים על הצירוף רק אם הוא עצמו מופיע בתיאורים, או שאחת ממילותיו לא מופיעה
             // באף תיאור (נושא שלא קיים במאגר, כמו "עבודה סוציאלית"). אם כל מילה מופיעה
@@ -1811,7 +1823,7 @@ function applySemanticMappings(message) {
 function fixTypos(msg) {
   return msg
     .replace(/(?<![א-ת])תט[הא]\s+הילי?נג(?![א-ת])/g, 'תטא הילינג')
-    .replace(/\btheta\s+healing\b/gi, 'תטא הילינג')
+    .replace(/(?<![A-Za-z])theta\s+healing(?![A-Za-z])/gi, 'תטא הילינג')
     // "ראשון" לבדו (באזור ראשון / בראשון) = ראשון לציון. לא נוגעים ב"יום ראשון"/"ימי ראשון"
     // (יום בשבוע) וגם לא ב"ראשון לציון" המלא.
     .replace(/((?:^|\s)(?:ב|ל|מ)?(?:אזור|איזור|סביבת|סביבות)\s+|(?:^|\s)ליד\s+)ראשון(?![א-ת])(?!(?:\s|-)*ל?ציון)/g, '$1ראשון לציון')
@@ -1929,6 +1941,7 @@ function buildTitleBigramIndex() {
   const info = new Map(); // url -> title
   const norm = (w) => w.replace(/["'׳״]/g, '');
   const bigrams = new Set();
+  const uni = new Map(); // מילה בודדת מכותרת -> Set(url)
   const fieldTerms = [];
   for (const f of (sf && sf.studyFields) || []) {
     fieldTerms.push(f.name, ...(f.keywords || []));
@@ -1945,6 +1958,11 @@ function buildTitleBigramIndex() {
         idx.get(bg).add(ki.url);
         bigrams.add(bg);
       }
+      for (const t of toks) {
+        if (t.length < 6) continue;
+        if (!uni.has(t)) uni.set(t, new Set());
+        uni.get(t).add(ki.url);
+      }
     }
   }
   // מסירים צירופים שהם מונחי-תחום (למשל "בישול בריא", "הוראה מותאמת", "פעילות גופנית") —
@@ -1952,7 +1970,14 @@ function buildTitleBigramIndex() {
   for (const bg of bigrams) {
     if (fieldTerms.some(t => t && (t.includes(bg) || (t.length >= 7 && bg.includes(t))))) idx.delete(bg);
   }
-  return { idx, info };
+  // מילה בודדת (6+ תווים) שמופיעה בכותרת של מוסד אחד בלבד ואינה מונח-תחום ("הילינג" -> תטא הילינג)
+  const unigrams = new Map();
+  for (const [t, urls] of uni) {
+    if (urls.size !== 1) continue;
+    if (fieldTerms.some(ft => ft && (ft.includes(t) || t.includes(ft) && ft.length >= 5))) continue;
+    unigrams.set(t, [...urls][0]);
+  }
+  return { idx, info, unigrams };
 }
 function findKnownInstitutionByTitleBigram(msgL) {
   try {
@@ -1972,6 +1997,12 @@ function findKnownInstitutionByTitleBigram(msgL) {
           const url = [...urls][0];
           if (!best || bg.length > best.bigram.length) best = { url, title: info.get(url), bigram: bg };
         }
+      }
+    }
+    if (!best && mtoks.length <= 3) {
+      for (const w of mtoks) {
+        const url = _titleBigramIndex.unigrams.get(w) || (w.length >= 7 ? _titleBigramIndex.unigrams.get(w.slice(1)) : null);
+        if (url) { best = { url, title: info.get(url), bigram: w }; break; }
       }
     }
     return best;
