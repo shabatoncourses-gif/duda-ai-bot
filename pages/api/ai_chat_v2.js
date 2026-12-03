@@ -156,7 +156,7 @@ function extractSpecificTerms(message, fieldOwnKeywords) {
     'על','עם','גם','כל','אני','את','אתה','אילו','איזה','מוסדות','שמציעים',
     'מציעים','להציג','רק','ללא','תלות','להלן','שלהלן','בפורטל','שבתון','באמצעות',
     'מקוון','מרחוק','אונליין','online','היברידי','זום','סינכרוני','א-סינכרוני',
-    'שש','חובה','רשות','נקודות','שעות','ש"ש',
+    'שש','חובה','רשות','נקודות','שעות','ש"ש','בכלל','בעצם','פשוט',
     'ללמוד','למוד','ולמוד','ללמד','ולמד','להכשיר','לרכוש','לפתח','לרכוש',
     'באיזור','באזור','איזור','אזור','פרדס','כרכור','רכור','חנה','פרונטלי','פרונטל','פנים',
     'ירושלים','תל אביב','חיפה','באר שבע'
@@ -390,7 +390,7 @@ function _filterInstitutionsBySpecificTermCore(institutions, message, fieldOwnKe
     // מילות אמצעי-לימוד — מתארות איך ללמוד, לא מה ללמוד
     'מקוון','מרחוק','אונליין','online','היברידי','זום','סינכרוני','א-סינכרוני',
     // מילות ש"ש ופורמט — לא נושא
-    'שש','חובה','רשות','נקודות','שעות','ש"ש',
+    'שש','חובה','רשות','נקודות','שעות','ש"ש','בכלל','בעצם','פשוט',
     // מילות פעולה לימודיות כלליות — לא נושא
     'ללמוד','למוד','ולמוד','ללמד','ולמד','להכשיר','לרכוש','לפתח','לרכוש',
     // שמות-אזור, ניסוחי-בקשה ותיאור-הפונה — לא נושא לימוד (נצפה: "גמלאי... חוג רישום או ציור
@@ -1810,6 +1810,8 @@ function applySemanticMappings(message) {
 
 function fixTypos(msg) {
   return msg
+    .replace(/(?<![א-ת])תט[הא]\s+הילי?נג(?![א-ת])/g, 'תטא הילינג')
+    .replace(/\btheta\s+healing\b/gi, 'תטא הילינג')
     // "ראשון" לבדו (באזור ראשון / בראשון) = ראשון לציון. לא נוגעים ב"יום ראשון"/"ימי ראשון"
     // (יום בשבוע) וגם לא ב"ראשון לציון" המלא.
     .replace(/((?:^|\s)(?:ב|ל|מ)?(?:אזור|איזור|סביבת|סביבות)\s+|(?:^|\s)ליד\s+)ראשון(?![א-ת])(?!(?:\s|-)*ל?ציון)/g, '$1ראשון לציון')
@@ -1817,6 +1819,7 @@ function fixTypos(msg) {
     // פסיק/נקודה צמודים בלי רווח ("קורס,קרמיקה") — מפרידים כדי שהמונח לא יידבק למילה הקודמת
     .replace(/([א-תA-Za-z]),(?=[א-תA-Za-z])/g, '$1, ')
     .replace(/בישור/g, 'בישול')
+    .replace(/מחרוק/g, 'מרחוק')
     .replace(/בבליותרפיה/g, 'ביבליותרפיה')
     .replace(/ביבליותרפיה/g, 'ביבליותרפיה')  // normalize
     .replace(/ביבליו תרפיה/g, 'ביבליותרפיה')
@@ -1908,7 +1911,71 @@ function lookupInstitution(message) {
       return { found: true, ...data.institutions[key], matchedKey: key };
     }
   }
+  // ── שם-מוסד מתוך study-fields (כשאין מפתח ב-Institutions.json) ──
+  // נצפה בפרודקשן (דצמבר 2026): "תטא הילינג" — מוסד חדש שהתווסף לפורטל (vikitheta) ונמצא
+  // ב-study-fields אך לא ב-Institutions.json — לא זוהה והמשתמשת קיבלה "אין תחום כזה".
+  // מזהים צירוף של שתי מילים רצופות מכותרת המוסד (לא כלליות), בתנאי שהצירוף הזה ייחודי
+  // למוסד אחד בלבד בכל הרשימה — כך "הוראה מתקנת"/"אימון אישי" (שמופיעים בהרבה מוסדות) לא יתפסו.
+  const byTitle = findKnownInstitutionByTitleBigram(msgL);
+  if (byTitle) return { found: true, url: byTitle.url, title: byTitle.title, matchedKey: byTitle.bigram };
   return null; // לא מנחש — מסתמך על ה-zero-results fallback הכללי
+}
+
+const TITLE_GENERIC_TOKENS = new Set(['קורס','קורסים','מכללת','המכללה','אקדמית','האקדמית','אקדמי','מרכז','המרכז','ללימודי','לימודי','לימודים','בית','הספר','סדנאות','סדנת','תעודה','אוניברסיטת','אוניברסיטה','שבתון','מורים','למורים','השתלמויות','הכשרת','הכשרה','המכון','מכון','סטודיו','בשיטת','שיטת','של','עם','את','ועוד','חינוך','והוראה','הפקולטה','היחידה','פיתוח','מקצועי','בגוף','ובנשמה']);
+let _titleBigramIndex = null;
+function buildTitleBigramIndex() {
+  const sf = loadJSON('study-fields.json');
+  const idx = new Map(); // bigram -> Set(url)
+  const info = new Map(); // url -> title
+  const norm = (w) => w.replace(/["'׳״]/g, '');
+  const bigrams = new Set();
+  const fieldTerms = [];
+  for (const f of (sf && sf.studyFields) || []) {
+    fieldTerms.push(f.name, ...(f.keywords || []));
+  }
+  for (const f of (sf && sf.studyFields) || []) {
+    for (const ki of (f.known_institutions || [])) {
+      if (!ki.url || !ki.title) continue;
+      info.set(ki.url, ki.title);
+      const toks = ki.title.split(/[\s\-–—,.:|/()]+/).map(norm).filter(w => w.length >= 3 && !TITLE_GENERIC_TOKENS.has(w));
+      for (let i = 0; i + 1 < toks.length; i++) {
+        const bg = toks[i] + ' ' + toks[i + 1];
+        if (bg.length < 8) continue;
+        if (!idx.has(bg)) idx.set(bg, new Set());
+        idx.get(bg).add(ki.url);
+        bigrams.add(bg);
+      }
+    }
+  }
+  // מסירים צירופים שהם מונחי-תחום (למשל "בישול בריא", "הוראה מותאמת", "פעילות גופנית") —
+  // אלה שאלות על תחום, לא על מוסד, ואסור שיקצרו-דרך למוסד יחיד.
+  for (const bg of bigrams) {
+    if (fieldTerms.some(t => t && (t.includes(bg) || (t.length >= 7 && bg.includes(t))))) idx.delete(bg);
+  }
+  return { idx, info };
+}
+function findKnownInstitutionByTitleBigram(msgL) {
+  try {
+    if (!_titleBigramIndex) _titleBigramIndex = buildTitleBigramIndex();
+    const { idx, info } = _titleBigramIndex;
+    const mtoks = msgL.split(/[^\u05D0-\u05EAa-z0-9"'׳״]+/).filter(Boolean).map(w => w.replace(/["'׳״]/g, ''));
+    let best = null;
+    // רק הודעות קצרות (עד 4 מילים) — שם-מוסד נשאל בדרך כלל לבדו; משפט ארוך הוא שאלה על תחום
+    if (mtoks.length > 4) return null;
+    for (let i = 0; i + 1 < mtoks.length; i++) {
+      // מאפשרים תחילית-אות אחת (ב/ל/ה/ו/מ/כ/ש) על המילה הראשונה בלבד ("בתטא הילינג")
+      const cands = [mtoks[i] + ' ' + mtoks[i + 1]];
+      if (mtoks[i].length >= 4) cands.push(mtoks[i].slice(1) + ' ' + mtoks[i + 1]);
+      for (const bg of cands) {
+        const urls = idx.get(bg);
+        if (urls && urls.size === 1) {
+          const url = [...urls][0];
+          if (!best || bg.length > best.bigram.length) best = { url, title: info.get(url), bigram: bg };
+        }
+      }
+    }
+    return best;
+  } catch (e) { return null; }
 }
 
 // ── דפים-אחים של אותו מוסד ──
@@ -3719,6 +3786,9 @@ export default async function handler(req, res) {
     const FOOTER_DIRECT = '\n\n📩 [הרשם לעלון שבתון](https://www.shabaton.online/shabaton)  \n💬 [אפשר לשאול בקבוצת הווטסאפ שבתון](https://chat.whatsapp.com/FFak5hIoCHtKnPMEAwOlME)  \n👥 [הצטרפו לקבוצת הפייסבוק שלנו](https://www.facebook.com/groups/shabaton.online)';
     const logToZapierEarly = async (q, ans, mdl) => {
       if (!ZAPIER_WEBHOOK_URL) return;
+      // קריאות סיווג פנימיות של הווידג'ט ("משימת סיווג פנימית (לא שאלה של גולש)…") אינן
+      // שאלות של גולשים — לא רושמים אותן בגיליון השאלות (הן רק הציפו אותו בטקסט ארוך ומספרים).
+      if (/^\s*משימת סיווג פנימית/.test(String(q || ''))) return;
       try {
         const now = new Date();
         await fetch(ZAPIER_WEBHOOK_URL, {
