@@ -260,7 +260,7 @@
     var i = t.indexOf(best.kw), j = t.indexOf(" ", i + best.kw.length);
     var shown = t.slice(i, j < 0 ? undefined : j).trim();
     var key = cityNorm(best.kw).trim().replace(/\u05D4$/, "");
-    return {key:key, name:shown, area:best.area};
+    return {key:key, name:shown, kw:best.kw, area:best.area};
   }
   function inCity(i, city){
     return INST.pages[i][3].some(function(l){ return cityNorm(l).indexOf(city.key) > -1; });
@@ -310,6 +310,23 @@
     setTimeout(function(){ try{ window.top.location.href = url; } catch(e){ window.location.href = url; } }, 1600);
   }
   function goPage(i){ var p = INST.pages[i]; goTo(p[1], p[0], p[2]); }
+  function urlKey(u){ try{ u = decodeURIComponent(u); }catch(e){} return String(u).toLowerCase().replace(/^https?:\/\/(www\.)?/,"").replace(/[?#].*$/,"").replace(/\/+$/,""); }
+  function pageByUrl(u){ var k = urlKey(u); for(var i = 0; i < INST.pages.length; i++) if(urlKey(INST.pages[i][1]) === k) return i; return -1; }
+
+  /* ---- \u05DB\u05D9\u05E0\u05D5\u05D9\u05D9\u05DD \u05DE\u05D2\u05D9\u05DC\u05D9\u05D5\u05DF \u05D2\u05D5\u05D2\u05DC (\u05DC\u05E9\u05D5\u05E0\u05D9\u05EA "\u05DB\u05D9\u05E0\u05D5\u05D9\u05D9\u05DD", \u05DE\u05E4\u05D5\u05E8\u05E1\u05DE\u05EA \u05DB-CSV) ----
+     \u05E2\u05DE\u05D5\u05D3\u05D5\u05EA: \u05DB\u05D9\u05E0\u05D5\u05D9 | \u05E7\u05D9\u05E9\u05D5\u05E8 | \u05DB\u05D5\u05EA\u05E8\u05EA (\u05DC\u05D0 \u05D7\u05D5\u05D1\u05D4) | \u05DC\u05D7\u05E4\u05E9 \u05D1\u05DE\u05E7\u05D5\u05DD (\u05DC\u05D0 \u05D7\u05D5\u05D1\u05D4)
+     \u05DC\u05DE\u05E9\u05DC: "\u05D5\u05D9\u05E7\u05D9 \u05E7\u05D1\u05E7\u05D5\u05D1" \u2192 \u05E7\u05D9\u05E9\u05D5\u05E8 \u05DC\u05D3\u05E3 \u05E9\u05DC\u05D4; "\u05D1\u05D9\u05DC\u05D9\u05E0\u05D2" \u2192 \u05DC\u05D7\u05E4\u05E9 \u05D1\u05DE\u05E7\u05D5\u05DD "\u05D2\u05D9\u05E9\u05D5\u05EA" */
+  var SHEET_ALIASES = [];
+  function findSheetAlias(t){
+    var best = null, P = "\u05D4\u05D5\u05D1\u05DC\u05DE\u05E9";
+    SHEET_ALIASES.forEach(function(a){
+      var k = a.key; if(!k) return;
+      var hit = t.indexOf(" "+k+" ") > -1;
+      for(var j=0; !hit && j<P.length; j++) hit = t.indexOf(" "+P[j]+k+" ") > -1;
+      if(hit && (!best || k.length > best.key.length)) best = a;
+    });
+    return best;
+  }
 
   function showInstitution(i){
     var g = INST.g[i], name = g[0], pages = g[1];
@@ -796,6 +813,18 @@
       }
     }
 
+    // \u05DB\u05D9\u05E0\u05D5\u05D9\u05D9\u05DD \u05DE\u05D4\u05D2\u05D9\u05DC\u05D9\u05D5\u05DF (\u05DC\u05E9\u05D5\u05E0\u05D9\u05EA "\u05DB\u05D9\u05E0\u05D5\u05D9\u05D9\u05DD"): \u05E9\u05DD \u05DE\u05E0\u05D7\u05D4, \u05E9\u05DD \u05E9\u05D9\u05D8\u05D4, \u05E9\u05DD \u05DE\u05E7\u05D5\u05E6\u05E8 \u05E9\u05DC \u05DE\u05D5\u05E1\u05D3 \u2192 \u05D3\u05E3 / \u05D7\u05D9\u05E4\u05D5\u05E9
+    var sa = findSheetAlias(t);
+    if(sa){
+      reset();
+      if(sa.url){
+        var pi = pageByUrl(sa.url);
+        if(pi > -1) goPage(pi); else goTo(sa.url, sa.title || sa.alias);
+        return;
+      }
+      if(sa.search && norm(sa.search) !== t){ handle(sa.search); return; }
+    }
+
     // \u05DB\u05D9\u05E0\u05D5\u05D9 \u05E9\u05DE\u05D5\u05D1\u05D9\u05DC \u05DC\u05D3\u05E3 \u05DE\u05E1\u05D5\u05D9\u05DD ("\u05D5\u05D9\u05E0\u05D2\u05D9\u05D9\u05D8 \u05E1\u05E4\u05D5\u05E8\u05D8", "\u05E9\u05D9\u05D8\u05EA \u05E2\u05D5\u05D2\u05DF")
     var al = findAlias(t);
     if(al !== null){ reset(); goPage(al); return; }
@@ -804,7 +833,7 @@
     var insts = findInstitutions(t);
     // "\u05E7\u05D5\u05E8\u05E1\u05D9\u05DD \u05D1\u05E7\u05E8\u05D9\u05D9\u05EA \u05D0\u05D5\u05E0\u05D5" \u2013 \u05E9\u05DD \u05E2\u05D9\u05E8 \u05E9\u05DE\u05DB\u05D9\u05DC \u05E9\u05DD \u05E9\u05DC \u05DE\u05D5\u05E1\u05D3: \u05DE\u05EA\u05D9\u05D9\u05D7\u05E1\u05D9\u05DD \u05DC\u05E2\u05D9\u05E8, \u05D0\u05DC\u05D0 \u05D0\u05DD \u05DB\u05EA\u05D1\u05D5 \u05D1\u05DE\u05E4\u05D5\u05E8\u05E9 \u05DE\u05DB\u05DC\u05DC\u05D4/\u05D0\u05E7\u05D3\u05DE\u05D9\u05EA \u05D5\u05DB\u05D5'
     var c0 = findCity(t);
-    if(insts.length && c0 && !INST_WORDS.some(function(w){ return t.indexOf(" "+w+" ") > -1; })){
+    if(insts.length && c0 && c0.name === c0.kw && !INST_WORDS.some(function(w){ return t.indexOf(" "+w+" ") > -1; })){
       var tNoCity = t.split(" "+c0.name+" ").join(" ").split(c0.name).join(" ");
       if(!findInstitutions(tNoCity).length) insts = [];
     }
@@ -984,6 +1013,26 @@
   /* \u05D4\u05D2\u05D9\u05DC\u05D9\u05D5\u05DF: \u05DC\u05E9\u05D5\u05E0\u05D9\u05EA \u05D1\u05D2\u05D9\u05DC\u05D9\u05D5\u05DF knassim (\u05D0\u05D5 \u05DB\u05DC \u05D2\u05D9\u05DC\u05D9\u05D5\u05DF \u05D0\u05D7\u05E8), \u05DE\u05E4\u05D5\u05E8\u05E1\u05DE\u05EA \u05DB-CSV. \u05DB\u05D5\u05EA\u05E8\u05D5\u05EA \u05D1\u05E9\u05D5\u05E8\u05D4 \u05D4\u05E8\u05D0\u05E9\u05D5\u05E0\u05D4:
        \u05D0\u05EA\u05E8 (shabaton / morim / \u05E8\u05D9\u05E7 = \u05E9\u05E0\u05D9\u05D4\u05DD) | \u05DE\u05DB\u05E9\u05D9\u05E8 (\u05DE\u05D7\u05E9\u05D1 / \u05E1\u05DC\u05D5\u05DC\u05E8 / \u05E8\u05D9\u05E7 = \u05E9\u05E0\u05D9\u05D4\u05DD) | \u05DB\u05D9\u05EA\u05D5\u05D1 | \u05E7\u05D9\u05E9\u05D5\u05E8 (\u05DC\u05D0 \u05D7\u05D5\u05D1\u05D4) | \u05E1\u05D3\u05E8 (\u05DC\u05D0 \u05D7\u05D5\u05D1\u05D4)
      \u05D1\u05DC\u05D9 \u05E7\u05D9\u05E9\u05D5\u05E8 \u2013 \u05DC\u05D7\u05D9\u05E6\u05D4 \u05DE\u05D7\u05E4\u05E9\u05EA \u05D0\u05EA \u05D4\u05DB\u05D9\u05EA\u05D5\u05D1 \u05D1\u05D1\u05D5\u05D8. \u05E2\u05DD \u05E7\u05D9\u05E9\u05D5\u05E8 \u2013 \u05DC\u05D7\u05D9\u05E6\u05D4 \u05E2\u05D5\u05D1\u05E8\u05EA \u05D9\u05E9\u05E8 \u05DC\u05D3\u05E3. */
+  var SHB_ALIASES_CSV = botRoot.getAttribute("data-aliases-csv") || "";
+  if(SHB_ALIASES_CSV){
+    fetch(SHB_ALIASES_CSV + (SHB_ALIASES_CSV.indexOf("?") > -1 ? "&" : "?") + "t=" + Math.floor(Date.now()/300000))
+      .then(function(r){ if(!r.ok) throw 0; return r.text(); })
+      .then(function(tx){
+        var rows = csvRows(tx); if(rows.length < 2) return;
+        var head = rows[0].map(function(h){ return String(h).trim(); });
+        function col(re){ for(var i = 0; i < head.length; i++) if(re.test(head[i])) return i; return -1; }
+        var cA = col(/\u05DB\u05D9\u05E0\u05D5\u05D9|\u05E9\u05DD|alias/i), cU = col(/\u05E7\u05D9\u05E9\u05D5\u05E8|\u05DC\u05D9\u05E0\u05E7|url|link/i), cT = col(/\u05DB\u05D5\u05EA\u05E8\u05EA|title/i), cS = col(/\u05DC\u05D7\u05E4\u05E9|\u05D7\u05D9\u05E4\u05D5\u05E9|search/i);
+        if(cA < 0) return;
+        rows.slice(1).forEach(function(r){
+          String(r[cA] || "").split(/[,;\n]/).forEach(function(name){
+            var key = norm(name).trim(); if(key.replace(/ /g,"").length < 2) return;
+            SHEET_ALIASES.push({ alias:name.trim(), key:key, url:cU > -1 ? String(r[cU] || "").trim() : "",
+                                 title:cT > -1 ? String(r[cT] || "").trim() : "", search:cS > -1 ? String(r[cS] || "").trim() : "" });
+          });
+        });
+      })
+      .catch(function(){});
+  }
   var SHB_CHIPS_CSV = botRoot.getAttribute("data-chips-csv") || "https://docs.google.com/spreadsheets/d/e/2PACX-1vTSOnpw09Uw0s-frgl131D9fERzV-20gSD_u3HlaSewwKMMpJ1h1K1N73Ycl_EPWuwKskVmrEl8u5Lo/pub?gid=638881863&single=true&output=csv";
 
   var chipsAll = null;
