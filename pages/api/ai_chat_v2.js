@@ -2312,7 +2312,10 @@ async function buildContext(message, history, precomputedQA, apiKey) {
   // QA-ים מסוג תלונה/הסלמה (לדוגמה: מוסד לא עונה) — חייבים להיתפס גם אם
   // מוזכרת בהודעה מילת-מוסד כמו "סמינר"/"מכללה", כי המשתמש מתלונן על מוסד ספציפי.
   const ALWAYS_PRIORITY_QA_IDS = new Set(['institution_not_responding', 'intensive_seminars', 'cinema_city_entertainment_center', 'half_shabaton_work_less', 'unused_study_budget_1', 'short_online_completion_institutions', 'tuition_reimbursement_rate', 'commercial_gym_recognition', 'hours_allocation_quota_1', 'end_of_sabbatical_checklist_1', 'monthly_grant_1', 'birth_during_sabbatical_1', 'first_time_sabbatical_orientation_1', 'already_registered_cant_find_course_1', 'application_exception_request_safe_1', 'unlisted_course_professional_development_1', 'masters_degree_completion_hours_1', 'general_enrichment_courses_hub_1', 'general_contact_who_to_ask_1']);
-  const isEscalationQA = qaFirst && ALWAYS_PRIORITY_QA_IDS.has(qaFirst.id);
+  // שאלת זכאות ("האם קורס אפייה רלוונטי גם לא מורים") — עונים ישירות, בלי להצמיד רשימת מוסדות
+  const isEligibilityQuestionQA = qaFirst && qaFirst.id === 'not_a_teacher_eligibility' &&
+    /האם|רלוונטי|פתוח|פתוחים|מיועד|מיועדים|מתאים|מתאימים|יכולה|יכול|אפשר/.test(message);
+  const isEscalationQA = qaFirst && (ALWAYS_PRIORITY_QA_IDS.has(qaFirst.id) || isEligibilityQuestionQA);
   // ── "נרשמתי ולא מוצא את הקורס" + שם-מוסד כבר בהודעה (או בתגובה קצרה
   // להמשך-שיחה, למשל "אורנים" בלבד לאחר ששאלנו "לאיזה מוסד נרשמת?") ──
   // עונים ישירות עם פרטי-ההתקשרות של אותו מוסד, במקום השאלה-המבהירה
@@ -3176,6 +3179,17 @@ async function buildContext(message, history, precomputedQA, apiKey) {
     return { context: '', isInfo: false, courseCount: kiForClaude.length, urlToTitle: {}, coursesForClaude: kiForClaude, categoryUrl: catUrl2, fieldName: catName2, regionName: null,
       requestedRegionName: (fallbackInstitutionApplied || !fieldSlug2 || !regionExplicitlyMentioned) ? null : (regionForKI ? regionForKI.name : null),
       usedFallbackInstitution: false, combinedNote: finalNote,
+      // נושא ספציפי שלפיו צומצמה הרשימה (למשל "פוטותרפיה" בתוך "תרפיה וטיפול") — כדי שהפתיח והקישור
+      // לא ייראו כאילו מוצגים כל קורסי התחום הרחב.
+      narrowedTerm: (!wasCombined && specificTermsForDesc.length > 0 && validKI.length < ((matchedFieldObj && matchedFieldObj.known_institutions) ? matchedFieldObj.known_institutions.length : Infinity) &&
+        message.includes(specificTermsForDesc[0]))
+        ? (() => {
+            // מציגים את המילה כפי שנכתבה (לא את השורש הגזור — "נדלה" במקום "מנדלה"), בלי תחילית ב/ל/ה/ו
+            const t = specificTermsForDesc[0];
+            const w = (message.match(/[\u05D0-\u05EAa-zA-Z"'׳״]+/g) || []).find(x => x.includes(t)) || t;
+            return (/^[בלהו]/.test(w) && w.slice(1).includes(t) && w.length > 4) ? w.slice(1) : w;
+          })()
+        : null,
       topicOverrodeCity: topicOverrodeCityFlag,
       cityRegionCategoryUrl: (topicOverrodeCityFlag && regionForKI && fieldSlug2) ? buildRegionCategoryUrl(regionForKI.slug, fieldSlug2.slug) : null };
     } // end else validKI
@@ -3834,6 +3848,15 @@ export default async function handler(req, res) {
         });
       } catch(ze) { console.error('Zapier error:', ze.message); }
     };
+    // ── בקשה לדבר עם נציג ("מעוניינת לדהר עם נציג") — מפנים לקבוצת הווטסאפ של שבתון בלבד ──
+    // (בלי רשימת "למי לפנות" כללית, ובלי קישורי עלון/פייסבוק).
+    const REP_RE = /(?:לדבר|לדהר|לשוחח|לתקשר|לפנות|ליצור\s+קשר|שיחה|שיחת\s+טלפון)\s+(?:עם\s+)?(?:נציג|נציגה|נציגים|בן\s+אדם|אדם|מישהו|מישהי|גורם\s+אנושי)|(?:רוצה|רוצים|צריכה|צריך|מעוניינת|מעוניין|אפשר|ניתן)\s+(?:לדבר\s+)?עם\s+(?:נציג|נציגה)|נציג\s+(?:אנושי|שירות)|^\s*(?:נציג|נציגה)\s*[?!.]*\s*$/;
+    if (REP_RE.test(message) && message.trim().split(/\s+/).length <= 12) {
+      const repReply = 'לשיחה עם נציג אפשר לפנות ישירות בקבוצת הווטסאפ של שבתון:\n\n💬 [קבוצת הווטסאפ שבתון](https://chat.whatsapp.com/FFak5hIoCHtKnPMEAwOlME)';
+      console.log('REPRESENTATIVE REQUEST — WhatsApp-only reply');
+      await logToZapierEarly(message, repReply, 'representative-whatsapp');
+      return res.json({ reply: repReply });
+    }
     if (instLookup && instLookup.found === true) {
       // אם השאלה עסקה בחובה/רשות — מוסיפים את משפט ההבהרה הסטנדרטי גם כאן,
       // כי הנתיב הזה עוקף לגמרי את buildContext (ואת ה-fieldName שממנו הכלל
@@ -3896,7 +3919,7 @@ export default async function handler(req, res) {
         console.log('QA CLASSIFY SKIPPED: message already matches a specific study-field keyword');
       }
     }
-    const { context, isInfo, courseCount, urlToTitle, coursesForClaude, categoryUrl, fieldName, regionName, requestedRegionName, qaId, usedFallbackInstitution, combinedNote, topicOverrodeCity, cityRegionCategoryUrl } = await buildContext(message, history, precomputedQA, ANTHROPIC_API_KEY);
+    const { narrowedTerm, context, isInfo, courseCount, urlToTitle, coursesForClaude, categoryUrl, fieldName, regionName, requestedRegionName, qaId, usedFallbackInstitution, combinedNote, topicOverrodeCity, cityRegionCategoryUrl } = await buildContext(message, history, precomputedQA, ANTHROPIC_API_KEY);
     const isCourseQ = ['קורס','קורסים','לימוד','לימודים','מוסד','מכללה','אוניברסיטה','השתלמות'].some(k => message.includes(k));
     const isInfoQuestion = !!(isInfo && !isCourseQ);
 
@@ -4006,6 +4029,8 @@ export default async function handler(req, res) {
       } else if (/ספורט|מחול|תנועה|פילאטיס|יוגה|שחייה|אירובי|כושר/.test(fieldName || '') && fieldName) {
         // שדה ספורט — מוסיפים טיפ על קורסי ספורט קרוב לבית + קישור לדף כללי הספורט
         intro = `פה תוכלו למצוא מידע על ${fieldName} מכל הארץ.\n\n💡 **טיפ:** ניתן לקחת קורס ספורט קרוב לבית ולהגיש בקשה לאישורו בתוכנית הלימודים מול קרן ההשתלמות — גם אם המוסד אינו ברשימה זו.\n📚 [קורסי ספורט מוכרים לשבתון](https://www.shabaton.online/sport)\n\nמוסדות שיש עליהם מידע בפורטל:`;
+      } else if (fieldName && narrowedTerm) {
+        intro = `פה תוכלו למצוא מידע על ${narrowedTerm} מכל הארץ, כולל אפשרויות בלמידה מרחוק. ניתן לפנות ישירות למוסדות שלהלן לשאלות ולייעוץ אישי:`;
       } else if (fieldName) {
         intro = `פה תוכלו למצוא מידע על ${fieldName} מכל הארץ, כולל אפשרויות בלמידה מרחוק. ניתן לפנות ישירות למוסדות שלהלן לשאלות ולייעוץ אישי:`;
       } else {
@@ -4027,7 +4052,7 @@ export default async function handler(req, res) {
           }
         } catch(e) { /* use default intro */ }
       }
-      const catLink = categoryUrl
+      const catLink = (categoryUrl && !narrowedTerm)
         ? `\n\n📚 [כל קורסי ${fieldName || 'התחום'}${regionName ? ' באזור ' + regionName : ''}](${categoryUrl})`
         : '';
       // ── הזמנה לעיין בקורסי-אותו-תחום אחרים, בעיר שביקשו בפועל ──
