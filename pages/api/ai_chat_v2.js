@@ -1880,7 +1880,7 @@ function fixTypos(msg) {
 const AMBIGUOUS_REGION_ALIASES = new Set(['חיפה', 'רמת גן', 'תל אביב', 'תל-אביב', 'ירושלים', 'אונו', 'אורנים']);
 const INSTITUTION_PREFIX_RE = /(מכללת|מכון|אוניברסיטת|המכללה|האוניברסיטה|מרכז|המרכז|קמפוס)\s*$/;
 
-function lookupInstitution(message) {
+function lookupInstitutionCore(message) {
   const data = loadJSON('Institutions.json');
   if (!data || !data.institutions) return null;
   const msgL = message.toLowerCase();
@@ -1931,6 +1931,73 @@ function lookupInstitution(message) {
   const byTitle = findKnownInstitutionByTitleBigram(msgL);
   if (byTitle) return { found: true, url: byTitle.url, title: byTitle.title, matchedKey: byTitle.bigram };
   return null; // לא מנחש — מסתמך על ה-zero-results fallback הכללי
+}
+
+// ── זיהוי מוסד לפי חלק מהשם ──
+// נצפה בפרודקשן: "ינר" / "י.נ.ר" / "לוינסקי" / "מכללת לוינסקי" לא זוהו (רק השם המלא "מרכז י.נ.ר" /
+// "לוינסקי וינגייט"). שלושה שיפורים: (1) קיצור ראשי-תיבות עם נקודות/גרשיים (י.נ.ר, ינ"ר → ינר);
+// (2) הסרת מילות-תואר גנריות (מכללת, מרכז, אקדמית…) מההודעה; (3) התאמה לחלק משם-מפתח — כל מילות-התוכן
+// בהודעה (עד 3) הן מילים שלמות בשם-מפתח אחד לפחות, ואינן מונחי-תחום ("תיירות", "מוסיקה", "תואר שני").
+const INST_GENERIC_WORDS = new Set(['מכללת','מכללה','המכללה','אקדמית','האקדמית','אקדמי','האקדמי','מרכז','המרכז','מכון','המכון','אוניברסיטת','אוניברסיטה','האוניברסיטה','מוסד','המוסד','בית','ספר','סמינר','קורס','קורסים','לימודי','לימודים','השתלמויות','השתלמות','של','עם','את','על','אצל','יש','מה','איזה','איזו','אילו','כל','הקורסים','הקורס','פרטים','מידע','לגבי','בבקשה']);
+let _instFieldWordSet = null;
+function getInstFieldWordSet() {
+  if (_instFieldWordSet) return _instFieldWordSet;
+  const set = new Set();
+  const sf = loadJSON('study-fields.json');
+  for (const f of (sf && sf.studyFields) || []) {
+    for (const t of [f.name, ...(f.keywords || [])]) {
+      for (const w of (String(t || '').toLowerCase().match(/[א-ת]{3,}/g) || [])) set.add(w);
+    }
+  }
+  _instFieldWordSet = set;
+  return set;
+}
+function collapseDottedAcronyms(message) {
+  // י.נ.ר / י. נ. ר / ינ"ר / ינ״ר → ינר  (נקודה או גרשיים בין אותיות עבריות בקיצור)
+  return message
+    .replace(/(?<=[א-ת])\s?[.]\s?(?=[א-ת](?:[.\s"״']|$))/g, '')
+    .replace(/(?<=[א-ת])["״](?=[א-ת](?![א-ת]{2}))/g, '');
+}
+function lookupInstitutionByPartialName(message) {
+  const data = loadJSON('Institutions.json');
+  if (!data || !data.institutions) return null;
+  const toks = (message.toLowerCase().match(/[א-ת]+/g) || []);
+  if (toks.length === 0 || toks.length > 4) return null;
+  const fieldWords = getInstFieldWordSet();
+  const keys = Object.keys(data.institutions);
+  const keyWordSets = keys.map(k => new Set((k.toLowerCase().match(/[א-ת]+/g) || [])));
+  const norm = (w) => w.replace(/^ה(?=[א-ת]{4,})/, '');
+  const allKeyWords = new Set(); keyWordSets.forEach(ws => ws.forEach(w => { allKeyWords.add(w); allKeyWords.add(norm(w)); }));
+  const content = [];
+  for (let w of toks) {
+    if (INST_GENERIC_WORDS.has(w)) continue;
+    // תחילית-אות אחת (ב/ל/ה/ו/ש/כ) כשהמילה עצמה אינה מילה בשם-מפתח ("בלוינסקי")
+    if (!allKeyWords.has(w) && w.length >= 5 && /^[בלהושכ]/.test(w) && allKeyWords.has(w.slice(1))) w = w.slice(1);
+    content.push(w);
+  }
+  if (content.length === 0 || content.length > 3) return null;
+  if (content.some(w => w.length < 3)) return null;
+  // מילה שהיא גם מונח-תחום ("תיירות", "מוסיקה", "תואר", "שני") — לא מתאימים לפי חלק-שם
+  if (content.some(w => fieldWords.has(w))) return null;
+  const cands = [];
+  keys.forEach((k, i) => {
+    const wsN = new Set([...keyWordSets[i]].map(norm));
+    if (content.every(w => wsN.has(norm(w)))) cands.push({ key: k, words: keyWordSets[i].size, inst: data.institutions[k] });
+  });
+  if (cands.length === 0) return null;
+  cands.sort((a, b) => a.words - b.words || a.key.length - b.key.length);
+  const best = cands[0];
+  // אם כל המועמדים הם דפים של אותו מוסד ("לוינסקי …") — matchedKey הוא השם המשותף, כדי שה-handler יצרף דפים-אחים
+  const joined = content.join(' ');
+  const family = cands.every(c => /^[\s\-]/.test(c.key.toLowerCase().slice(joined.length)) && c.key.toLowerCase().startsWith(joined) || c.key.toLowerCase() === joined) ? joined : best.key;
+  return { found: true, ...best.inst, matchedKey: family, partialName: true };
+}
+function lookupInstitution(message) {
+  let r = lookupInstitutionCore(message);
+  if (r) return r;
+  const collapsed = collapseDottedAcronyms(message);
+  if (collapsed !== message) { r = lookupInstitutionCore(collapsed); if (r) return r; }
+  return lookupInstitutionByPartialName(collapsed);
 }
 
 const TITLE_GENERIC_TOKENS = new Set(['קורס','קורסים','מכללת','המכללה','אקדמית','האקדמית','אקדמי','מרכז','המרכז','ללימודי','לימודי','לימודים','בית','הספר','סדנאות','סדנת','תעודה','אוניברסיטת','אוניברסיטה','שבתון','מורים','למורים','השתלמויות','הכשרת','הכשרה','המכון','מכון','סטודיו','בשיטת','שיטת','של','עם','את','ועוד','חינוך','והוראה','הפקולטה','היחידה','פיתוח','מקצועי','בגוף','ובנשמה']);
