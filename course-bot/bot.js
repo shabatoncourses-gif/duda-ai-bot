@@ -127,6 +127,8 @@
     return (" " + (t||"").toLowerCase()
       .replace(/[\u0591-\u05C7]/g,"")      // \u05E0\u05D9\u05E7\u05D5\u05D3
       .replace(/[\u05F4]/g,'"').replace(/[\u05F3\u2019]/g,"'")
+      // \u05E8\u05D0\u05E9\u05D9 \u05EA\u05D9\u05D1\u05D5\u05EA \u05E2\u05DD \u05E0\u05E7\u05D5\u05D3\u05D5\u05EA: "\u05D9.\u05E0.\u05E8" \u2192 "\u05D9\u05E0\u05E8"
+      .replace(/(^|[^\u05D0-\u05EA])((?:[\u05D0-\u05EA]\.){1,5}[\u05D0-\u05EA])\.?(?=[^\u05D0-\u05EA]|$)/g, function(m, a, b){ return a + b.replace(/\./g, ""); })
       .replace(/[-\u2013_,.!?;:()\/\\]/g," ")
       // \u05DB\u05EA\u05D9\u05D1 \u05E9\u05D5\u05E0\u05D4 \u05DC\u05D0\u05D5\u05EA\u05D4 \u05DE\u05D9\u05DC\u05D4: \u05DE\u05D5\u05D6\u05D9\u05E7\u05D4=\u05DE\u05D5\u05E1\u05D9\u05E7\u05D4, \u05D0\u05D5\u05DE\u05E0\u05D5\u05EA=\u05D0\u05DE\u05E0\u05D5\u05EA, \u05EA\u05D0\u05D8\u05E8\u05D5\u05DF=\u05EA\u05D9\u05D0\u05D8\u05E8\u05D5\u05DF
       .replace(/\u05DE\u05D5\u05D6\u05D9\u05E7/g,"\u05DE\u05D5\u05E1\u05D9\u05E7").replace(/\u05D0\u05D5\u05DE\u05E0\u05D5/g,"\u05D0\u05DE\u05E0\u05D5").replace(/\u05EA\u05D0\u05D8\u05E8/g,"\u05EA\u05D9\u05D0\u05D8\u05E8")
@@ -182,7 +184,9 @@
   }
   // \u05D6\u05D9\u05D4\u05D5\u05D9 \u05DE\u05D5\u05E1\u05D3 \u05DC\u05D9\u05DE\u05D5\u05D3\u05D9\u05DD \u05D1\u05D8\u05E7\u05E1\u05D8: \u05E9\u05DD \u05DE\u05DC\u05D0 / \u05DB\u05D9\u05E0\u05D5\u05D9, \u05D0\u05D5 \u05DE\u05D9\u05DC\u05D4 \u05D9\u05D9\u05D7\u05D5\u05D3\u05D9\u05EA \u05D1\u05E9\u05DD (\u05D2\u05DD \u05E2\u05DD \u05D0\u05D5\u05EA \u05E9\u05D9\u05DE\u05D5\u05E9: "\u05D1\u05DC\u05D5\u05D9\u05E0\u05E1\u05E7\u05D9")
   var AREA_WORDS = null;
+  function acro(t){ return t.replace(/([\u05D0-\u05EA])["']([\u05D0-\u05EA])(?= )/g, "$1$2"); }
   function findInstitutions(t){
+    t = acro(t);
     var score = {}, P = "\u05D4\u05D5\u05D1\u05DC\u05DE\u05E9";
     function add(ids, sc){ ids.forEach(function(i){ score[i] = Math.max(score[i]||0, sc); }); }
     if(!AREA_WORDS){ AREA_WORDS = {}; AREAS.forEach(function(a){ a.kw.forEach(function(k){ AREA_WORDS[norm(k).trim()] = 1; }); }); }
@@ -206,6 +210,7 @@
   }
   // \u05DB\u05D9\u05E0\u05D5\u05D9 \u05E1\u05E4\u05E6\u05D9\u05E4\u05D9 ("\u05D5\u05D9\u05E0\u05D2\u05D9\u05D9\u05D8 \u05E1\u05E4\u05D5\u05E8\u05D8") \u2013 \u05DE\u05D5\u05D1\u05D9\u05DC \u05DC\u05D3\u05E3 \u05D0\u05D7\u05D3
   function findAlias(t){
+    t = acro(t);
     var best = null, P = "\u05D4\u05D5\u05D1\u05DC\u05DE\u05E9";
     Object.keys(INST.a).forEach(function(p){
       var hit = t.indexOf(" "+p+" ") > -1;
