@@ -20,7 +20,6 @@
     "אוניברסיטת בר אילן - הפקולטה לחינוך": "https://www.shabaton.online/contact-us-phone/24",
     "סמינר הקיבוצים - אקדמי": "https://www.shabaton.online/contact-us-phone/25",
     "המכללה האקדמית בוינגייט - בית הספר להשתלמויות": "https://www.shabaton.online/contact-us-phone/26",
-    "ד'ר שולמית רונן": "https://www.shabaton.online/contact-us-phone/28",
     "גבאי שוקי - נומרולוג": "https://www.shabaton.online/contact-us-phone/30",
     "מכללת גישות – להנחיה, אימון ,ניהול, ייעוץ ארגוני וייעוץ עסקי על פי מודל המצוינות של ד'ר צבי ברק": "https://www.shabaton.online/contact-us-phone/32",
     "אורנים - היחידה ללימודי חוץ": "https://www.shabaton.online/contact-us-phone/33",
@@ -42,7 +41,6 @@
     "נתיבי ידע - קורסים מתוקשבים": "https://www.shabaton.online/contact-us-phone/57",
     "סטודיו שסק - פיוזינג וויטראז', אמנות משקמת, פיסול בחוטי ברזל ופסיפס": "https://www.shabaton.online/contact-us-phone/58",
     "אמנות התחרה בנייר - חדוה אמסטר": "https://www.shabaton.online/contact-us-phone/59",
-    "בית איזי שפירא - מכון טראמפ": "https://www.shabaton.online/contact-us-phone/62",
     "אשכילה - מכללת בית רבקה - המרכז ללימודי המשך והשתלמויות": "https://www.shabaton.online/contact-us-phone/67",
     "מכללת שאנן - המכללה האקדמית הדתית לחינוך בחיפה": "https://www.shabaton.online/contact-us-phone/69",
     "גליה בית ספר לקונדיטוריה": "https://www.shabaton.online/contact-us-phone/72",
@@ -104,13 +102,11 @@
     "גבעת ושינגטוון - לימודי תעודה": "https://www.shabaton.online/contact-us-phone/193",
     "הקריה האקדמית אונו - תואר שני בפסיכולוגיה": "https://www.shabaton.online/contact-us-phone/194",
     "אסנת בירר - סטודיו לנגרות, עיצוב וחידוש רהיטים": "https://www.shabaton.online/contact-us-phone/122",
-    "ניצן - אגודה לקידום לקויי למידה הסתגלות ותפקוד": "https://www.shabaton.online/contact-us-phone/36",
     "בית הספר עוגן ללימודי קונסטלציה ממוקדת התמקדות": "https://www.shabaton.online/contact-us-phone/195",
     "קטרינה": "https://www.shabaton.online/contact-us-phone/98",
     "לוי בר גיל": "https://www.shabaton.online/contact-us-phone/170",
     "דנה קינד": "https://www.shabaton.online/contact-us-phone/164",
     "יפית מורדוף": "https://www.shabaton.online/contact-us-phone/133",
-    "המרכז החברתי: פעילויות חברתיות וייעוץ למען חינוך חברתי": "https://www.shabaton.online/contact-us-phone/196",
     "מכללת אפרתה": "https://www.shabaton.online/contact-us-phone/5",
     "האקדמית חמדת": "https://www.shabaton.online/contact-us-phone/10",
     "המכללה האקדמית לחינוך עש דוד ילין": "https://www.shabaton.online/contact-us-phone/197",
@@ -131,7 +127,6 @@
     "נתיבי ידע": "https://www.shabaton.online/contact-us-phone/57",
     "סטודיו שסק": "https://www.shabaton.online/contact-us-phone/58",
     "אמנות התחרה בנייר": "https://www.shabaton.online/contact-us-phone/59",
-    "בית איזי שפירא": "https://www.shabaton.online/contact-us-phone/62",
     "אשכילה": "https://www.shabaton.online/contact-us-phone/67",
     "מכללת שאנן": "https://www.shabaton.online/contact-us-phone/69",
     "האקדמיה לחשיבה אחרת": "https://www.shabaton.online/contact-us-phone/81",
@@ -164,8 +159,7 @@
     "טל וחומר": "https://www.shabaton.online/contact-us-phone/192",
     "גבעת ושינגטון": "https://www.shabaton.online/contact-us-phone/51",
     "גבעת ושינגטוון": "https://www.shabaton.online/contact-us-phone/193",
-    "אסנת בירר": "https://www.shabaton.online/contact-us-phone/122",
-    "ניצן": "https://www.shabaton.online/contact-us-phone/36"
+    "אסנת בירר": "https://www.shabaton.online/contact-us-phone/122"
   },
   "fuzzyEntries": [
     {
@@ -231,6 +225,7 @@
       "words": [
         "רביב",
         "כישורי",
+        "למידה",
         "וקשב"
       ],
       "strongWords": [
@@ -336,18 +331,6 @@
       "strongWords": []
     },
     {
-      "name": "ד'ר שולמית רונן",
-      "url": "https://www.shabaton.online/contact-us-phone/28",
-      "words": [
-        "שולמית",
-        "רונן"
-      ],
-      "strongWords": [
-        "שולמית",
-        "רונן"
-      ]
-    },
-    {
       "name": "גבאי שוקי - נומרולוג",
       "url": "https://www.shabaton.online/contact-us-phone/30",
       "words": [
@@ -386,6 +369,7 @@
         "ניהול",
         "ייעוץ",
         "ארגוני",
+        "וייעוץ",
         "עסקי",
         "מודל",
         "המצוינות",
@@ -433,6 +417,7 @@
       "url": "https://www.shabaton.online/contact-us-phone/38",
       "words": [
         "כישורי",
+        "למידה",
         "תפקודים",
         "רמי",
         "כץ"
@@ -673,20 +658,6 @@
         "בנייר",
         "חדוה",
         "אמסטר"
-      ]
-    },
-    {
-      "name": "בית איזי שפירא - מכון טראמפ",
-      "url": "https://www.shabaton.online/contact-us-phone/62",
-      "words": [
-        "איזי",
-        "שפירא",
-        "טראמפ"
-      ],
-      "strongWords": [
-        "איזי",
-        "שפירא",
-        "טראמפ"
       ]
     },
     {
@@ -1524,24 +1495,6 @@
       ]
     },
     {
-      "name": "ניצן - אגודה לקידום לקויי למידה הסתגלות ותפקוד",
-      "url": "https://www.shabaton.online/contact-us-phone/36",
-      "words": [
-        "ניצן",
-        "אגודה",
-        "לקויי",
-        "הסתגלות",
-        "ותפקוד"
-      ],
-      "strongWords": [
-        "ניצן",
-        "אגודה",
-        "לקויי",
-        "הסתגלות",
-        "ותפקוד"
-      ]
-    },
-    {
       "name": "בית הספר עוגן ללימודי קונסטלציה ממוקדת התמקדות",
       "url": "https://www.shabaton.online/contact-us-phone/195",
       "words": [
@@ -1602,27 +1555,6 @@
       "strongWords": [
         "יפית",
         "מורדוף"
-      ]
-    },
-    {
-      "name": "המרכז החברתי: פעילויות חברתיות וייעוץ למען חינוך חברתי",
-      "url": "https://www.shabaton.online/contact-us-phone/196",
-      "words": [
-        "החברתי:",
-        "פעילויות",
-        "חברתיות",
-        "וייעוץ",
-        "למען",
-        "חינוך",
-        "חברתי"
-      ],
-      "strongWords": [
-        "החברתי:",
-        "פעילויות",
-        "חברתיות",
-        "למען",
-        "חינוך",
-        "חברתי"
       ]
     }
   ]
