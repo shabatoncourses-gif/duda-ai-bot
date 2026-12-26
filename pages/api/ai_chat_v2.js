@@ -52,7 +52,7 @@ const SYSTEM_PROMPT =
   'חשוב: אחרי התיאור — רק הכפתור [פנו למידע]. אסור לחזור על שם המוסד לפני הכפתור.\n\n' +
   '📩 [הרשם לעלון שבתון](https://www.shabaton.online/shabaton)\n' +
   'לשאלות קורסים: הוסף 📚 [כל קורסי [שם התחום]](URL מה-context). אם אין URL — השמט.\n' +
-  '💬 [אפשר לשאול בקבוצת הווטסאפ שבתון](https://chat.whatsapp.com/FFak5hIoCHtKnPMEAwOlME)\n' +
+  '💬 [אפשר לשאול בקבוצת הווטסאפ שבתון](https://chat.whatsapp.com/KyIpHBRKVCF0K4A06gd5Hc)\n' +
   '👥 [הצטרפו לקבוצת הפייסבוק שלנו](https://www.facebook.com/groups/shabaton.online)\n\n' +
   '=== מועדי פתיחה ===\n' +
   'אם ה-context מכיל === מועדי פתיחה === — השתמש בתאריכים רק כשהגולש שאל במפורש על מועדים, חודש ספציפי, או "מתי נפתח". בשאלות חיפוש רגילות — הצג את כל המוסדות ברשימה אחת ללא חלוקה לפי תאריכים. אל תמציא תאריכים.\n' +
@@ -64,7 +64,7 @@ const SYSTEM_PROMPT =
   'ה-URL לקישור: השתמש בשורה "קישור לדף: URL" שמופיעה בסוף ה-context. חובה לכלול [לפירוט ולמידע נוסף](URL) בסוף התשובה.\n' +
   'ה-URL: הכתובת שמופיעה אחרי === מידע מ- ב-context.\n' +
   'כותרות — **bold** לנושאים. אסור להוסיף שמות מוסדות, קישורי מוסדות, או **[שם](URL)** בתשובות מידע.\n' +
-  'סיים עם: [לפירוט ולמידע נוסף](URL). חובה: אם שאלו על תואר שני — הוסף בשורה נפרדת: 🎓 [כל קורסי לימודי תואר שני בחינוך ובהוראה](https://www.shabaton.online/results-all/%D7%9C%D7%99%D7%9E%D7%95%D7%93%D7%99%20%D7%AA%D7%95%D7%90%D7%A8%20%D7%A9%D7%A0%D7%99%20%D7%91%D7%97%D7%99%D7%A0%D7%95%D7%9A%20%D7%95%D7%91%D7%94%D7%95%D7%A8%D7%90%D7%94). ואחרי זה footer: 📩 [הרשם לעלון שבתון](https://www.shabaton.online/shabaton) 💬 [אפשר לשאול בקבוצת הווטסאפ שבתון](https://chat.whatsapp.com/FFak5hIoCHtKnPMEAwOlME) 👥 [הצטרפו לקבוצת הפייסבוק שלנו](https://www.facebook.com/groups/shabaton.online)\n';
+  'סיים עם: [לפירוט ולמידע נוסף](URL). חובה: אם שאלו על תואר שני — הוסף בשורה נפרדת: 🎓 [כל קורסי לימודי תואר שני בחינוך ובהוראה](https://www.shabaton.online/results-all/%D7%9C%D7%99%D7%9E%D7%95%D7%93%D7%99%20%D7%AA%D7%95%D7%90%D7%A8%20%D7%A9%D7%A0%D7%99%20%D7%91%D7%97%D7%99%D7%A0%D7%95%D7%9A%20%D7%95%D7%91%D7%94%D7%95%D7%A8%D7%90%D7%94). ואחרי זה footer: 📩 [הרשם לעלון שבתון](https://www.shabaton.online/shabaton) 💬 [אפשר לשאול בקבוצת הווטסאפ שבתון](https://chat.whatsapp.com/KyIpHBRKVCF0K4A06gd5Hc) 👥 [הצטרפו לקבוצת הפייסבוק שלנו](https://www.facebook.com/groups/shabaton.online)\n';
 
 function loadJSON(filename) {
   if (_cache[filename] !== undefined) return _cache[filename];
@@ -932,7 +932,7 @@ function searchCourses(message, region) {
 // שאלה כזו ממשיכה לטפל בה ה-QA הקיים). אין חלקי ש"ש — התוצאה תמיד מעוגלת
 // כלפי מטה. אין הפניה ליועצת קרן ההשתלמות — לשאלות/אימות נוסף מפנים
 // לקבוצת הוואטסאפ של שבתון בלבד.
-const SHASH_WHATSAPP_LINK = 'https://chat.whatsapp.com/FFak5hIoCHtKnPMEAwOlME';
+const SHASH_WHATSAPP_LINK = 'https://chat.whatsapp.com/KyIpHBRKVCF0K4A06gd5Hc';
 const SHASH_ACADEMIC_MINUTES = 45; // דקות בשעה אקדמית אחת
 const SHASH_HOURS_PER_UNIT = 28;   // שעות אקדמיות ב-1 ש"ש
 
@@ -2402,7 +2402,7 @@ async function buildContext(message, history, precomputedQA, apiKey) {
     }
   }
   if (qaFirst && (infoUrlsForQA.length === 0 || isEscalationQA) && (!hasInstQ || isEscalationQA)) {
-    const qaFooter0 = '\n\n📩 [הרשם לעלון שבתון](https://www.shabaton.online/shabaton)\n💬 [אפשר לשאול בקבוצת הווטסאפ שבתון](https://chat.whatsapp.com/FFak5hIoCHtKnPMEAwOlME)\n👥 [הצטרפו לקבוצת הפייסבוק שלנו](https://www.facebook.com/groups/shabaton.online)';
+    const qaFooter0 = '\n\n📩 [הרשם לעלון שבתון](https://www.shabaton.online/shabaton)\n💬 [אפשר לשאול בקבוצת הווטסאפ שבתון](https://chat.whatsapp.com/KyIpHBRKVCF0K4A06gd5Hc)\n👥 [הצטרפו לקבוצת הפייסבוק שלנו](https://www.facebook.com/groups/shabaton.online)';
     // priority:true = תשובה ישירה ספציפית לא ממשיכים לחפש קורסים
     if (qaFirst.priority) {
       return { context: '=== מידע על שבתון ===\n' + formatQAAnswer(qaFirst) + qaFooter0, isInfo: true, courseCount: 0, urlToTitle, qaId: qaFirst.id };
@@ -3270,7 +3270,7 @@ async function buildContext(message, history, precomputedQA, apiKey) {
   const qaGeneral = searchQA(message);
   if (qaGeneral && !hasInstQ && !datesCtx) {
     console.log('QA general match:', qaGeneral.id || qaGeneral.question);
-    return { context: '=== מידע על שבתון ===\n' + formatQAAnswer(qaGeneral) + '\n\n📩 [הרשם לעלון שבתון](https://www.shabaton.online/shabaton)\n💬 [אפשר לשאול בקבוצת הווטסאפ שבתון](https://chat.whatsapp.com/FFak5hIoCHtKnPMEAwOlME)\n👥 [הצטרפו לקבוצת הפייסבוק שלנו](https://www.facebook.com/groups/shabaton.online)', isInfo: true, courseCount: 0, urlToTitle, qaId: qaGeneral.id };
+    return { context: '=== מידע על שבתון ===\n' + formatQAAnswer(qaGeneral) + '\n\n📩 [הרשם לעלון שבתון](https://www.shabaton.online/shabaton)\n💬 [אפשר לשאול בקבוצת הווטסאפ שבתון](https://chat.whatsapp.com/KyIpHBRKVCF0K4A06gd5Hc)\n👥 [הצטרפו לקבוצת הפייסבוק שלנו](https://www.facebook.com/groups/shabaton.online)', isInfo: true, courseCount: 0, urlToTitle, qaId: qaGeneral.id };
   }
 
   if (fieldKeywords && fieldKeywords.length > 0) {
@@ -3669,7 +3669,7 @@ async function buildContext(message, history, precomputedQA, apiKey) {
         ? 'https://www.shabaton.online/results-all/'
         : `https://www.shabaton.online/${region.slug}/`;
       const footer = '\n\n📩 [הרשם לעלון שבתון](https://www.shabaton.online/shabaton)\n' +
-        '💬 [אפשר לשאול בקבוצת הווטסאפ שבתון](https://chat.whatsapp.com/FFak5hIoCHtKnPMEAwOlME)\n' +
+        '💬 [אפשר לשאול בקבוצת הווטסאפ שבתון](https://chat.whatsapp.com/KyIpHBRKVCF0K4A06gd5Hc)\n' +
         '👥 [הצטרפו לקבוצת הפייסבוק שלנו](https://www.facebook.com/groups/shabaton.online)';
 
       // חיפוש עיר ספציפית בהודעה
@@ -3731,7 +3731,7 @@ async function buildContext(message, history, precomputedQA, apiKey) {
       const fallbackQA = searchQA(message);
       if (fallbackQA) {
         const qaFooterFB = '\n\n📩 [הרשם לעלון שבתון](https://www.shabaton.online/shabaton)\n' +
-          '💬 [אפשר לשאול בקבוצת הווטסאפ שבתון](https://chat.whatsapp.com/FFak5hIoCHtKnPMEAwOlME)\n' +
+          '💬 [אפשר לשאול בקבוצת הווטסאפ שבתון](https://chat.whatsapp.com/KyIpHBRKVCF0K4A06gd5Hc)\n' +
           '👥 [הצטרפו לקבוצת הפייסבוק שלנו](https://www.facebook.com/groups/shabaton.online)';
         console.log('Zero-results fallback: QA match found:', fallbackQA.id);
         return { context: '=== מידע על שבתון ===\n' + formatQAAnswer(fallbackQA) + qaFooterFB, isInfo: true, courseCount: 0, urlToTitle, qaId: fallbackQA.id };
@@ -3843,7 +3843,7 @@ export default async function handler(req, res) {
     const looksLikeContactDetails = EMAIL_RE.test(message) || PHONE_RE.test(message);
     if (wasAskedForDetails && looksLikeContactDetails) {
       const confirmReply = 'תודה רבה! 🙏 קיבלנו את הפרטים ונעביר אותם ישירות למוסד בהקדם, ונבקש שיחזרו אליך בהקדם האפשרי.' +
-        '\n\n💬 [אפשר גם לפנות בקבוצת הוואטסאפ שבתון](https://chat.whatsapp.com/FFak5hIoCHtKnPMEAwOlME)';
+        '\n\n💬 [אפשר גם לפנות בקבוצת הוואטסאפ שבתון](https://chat.whatsapp.com/KyIpHBRKVCF0K4A06gd5Hc)';
       console.log('DETAILS SUBMISSION after institution complaint — confirming + logging to Zapier');
       if (ZAPIER_WEBHOOK_URL) {
         try {
@@ -3895,7 +3895,7 @@ export default async function handler(req, res) {
     const isComplaintMsg = COMPLAINT_RE.test(message);
     const cleanMsg = fixTypos(message);
     const instLookup = isComplaintMsg ? null : lookupInstitution(cleanMsg);
-    const FOOTER_DIRECT = '\n\n📩 [הרשם לעלון שבתון](https://www.shabaton.online/shabaton)  \n💬 [אפשר לשאול בקבוצת הווטסאפ שבתון](https://chat.whatsapp.com/FFak5hIoCHtKnPMEAwOlME)  \n👥 [הצטרפו לקבוצת הפייסבוק שלנו](https://www.facebook.com/groups/shabaton.online)';
+    const FOOTER_DIRECT = '\n\n📩 [הרשם לעלון שבתון](https://www.shabaton.online/shabaton)  \n💬 [אפשר לשאול בקבוצת הווטסאפ שבתון](https://chat.whatsapp.com/KyIpHBRKVCF0K4A06gd5Hc)  \n👥 [הצטרפו לקבוצת הפייסבוק שלנו](https://www.facebook.com/groups/shabaton.online)';
     const logToZapierEarly = async (q, ans, mdl) => {
       if (!ZAPIER_WEBHOOK_URL) return;
       // קריאות סיווג פנימיות של הווידג'ט ("משימת סיווג פנימית (לא שאלה של גולש)…") אינן
@@ -3919,7 +3919,7 @@ export default async function handler(req, res) {
     // (בלי רשימת "למי לפנות" כללית, ובלי קישורי עלון/פייסבוק).
     const REP_RE = /(?:לדבר|לדהר|לשוחח|לתקשר|לפנות|ליצור\s+קשר|שיחה|שיחת\s+טלפון)\s+(?:עם\s+)?(?:נציג|נציגה|נציגים|בן\s+אדם|אדם|מישהו|מישהי|גורם\s+אנושי)|(?:רוצה|רוצים|צריכה|צריך|מעוניינת|מעוניין|אפשר|ניתן)\s+(?:לדבר\s+)?עם\s+(?:נציג|נציגה)|נציג\s+(?:אנושי|שירות)|^\s*(?:נציג|נציגה)\s*[?!.]*\s*$/;
     if (REP_RE.test(message) && message.trim().split(/\s+/).length <= 12) {
-      const repReply = 'לשיחה עם נציג אפשר לפנות ישירות בקבוצת הווטסאפ של שבתון:\n\n💬 [קבוצת הווטסאפ שבתון](https://chat.whatsapp.com/FFak5hIoCHtKnPMEAwOlME)';
+      const repReply = 'לשיחה עם נציג אפשר לפנות ישירות בקבוצת הווטסאפ של שבתון:\n\n💬 [קבוצת הווטסאפ שבתון](https://chat.whatsapp.com/KyIpHBRKVCF0K4A06gd5Hc)';
       console.log('REPRESENTATIVE REQUEST — WhatsApp-only reply');
       await logToZapierEarly(message, repReply, 'representative-whatsapp');
       return res.json({ reply: repReply });
@@ -4152,7 +4152,7 @@ export default async function handler(req, res) {
         'אין לי מידע על קורסים בנושא זה בפורטל שבתון.\n\n' +
         'נא ציינו באיזה תחום לימוד הינכם מעוניינים ואציע לכם קורסים מתאימים, ' +
         'או פנו לקבוצת הוואטסאפ של שבתון:\n\n' +
-        '💬 [אפשר לשאול בקבוצת הוואטסאפ שבתון](https://chat.whatsapp.com/FFak5hIoCHtKnPMEAwOlME)\n' +
+        '💬 [אפשר לשאול בקבוצת הוואטסאפ שבתון](https://chat.whatsapp.com/KyIpHBRKVCF0K4A06gd5Hc)\n' +
         '👥 [הצטרפו לקבוצת הפייסבוק שלנו](https://www.facebook.com/groups/shabaton.online)';
       await logToZapier(message, noResultReply, 'no-results');
       return res.json({ reply: noResultReply });
@@ -4187,7 +4187,7 @@ export default async function handler(req, res) {
     reply = reply.replace(/בישור חינוכי/g, 'בישול חינוכי').replace(/בישור רגשי/g, 'בישול רגשי');
     console.log('REPLY:', reply.substring(0, 300).replace(/\n/g, '|'));
 
-    const FOOTER_LINKS = '\n\n📩 [הרשם לעלון שבתון](https://www.shabaton.online/shabaton)  \n💬 [אפשר לשאול בקבוצת הווטסאפ שבתון](https://chat.whatsapp.com/FFak5hIoCHtKnPMEAwOlME)  \n👥 [הצטרפו לקבוצת הפייסבוק שלנו](https://www.facebook.com/groups/shabaton.online)';
+    const FOOTER_LINKS = '\n\n📩 [הרשם לעלון שבתון](https://www.shabaton.online/shabaton)  \n💬 [אפשר לשאול בקבוצת הווטסאפ שבתון](https://chat.whatsapp.com/KyIpHBRKVCF0K4A06gd5Hc)  \n👥 [הצטרפו לקבוצת הפייסבוק שלנו](https://www.facebook.com/groups/shabaton.online)';
     const hasFooter = reply.includes('shabaton.online/shabaton') || reply.includes('whatsapp.com/FFak');
     if (!hasFooter) reply += FOOTER_LINKS;
     else {
