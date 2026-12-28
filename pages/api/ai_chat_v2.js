@@ -37,6 +37,7 @@ const SYSTEM_PROMPT =
   'כשה-context מכיל תשובת QA — העתק אותה כמות שהיא, ללא הוספות. אסור להוסיף: משפטי סיום משלך, "יש לפנות ליועצת הקרן", "לפנות לגוף כלשהו", "לקבלת התמונה המלאה", "בהתאם לנתוניך" — אלו הוספות אסורות. ה-footer הקבוע (💬 וואטסאפ + 👥 פייסבוק) מופיע תמיד בסוף.\n' +
   'כלל פתיח לשאלות עלויות: כשהגולש מבקש "ללא תשלום עצמי" — אל תחזור על הביטוי הזה בפתיח ואל תאשר אותו. כתוב רק: "הנה סמינרים מרוכזים:" ובסוף ציין שעלויות יש לברר ישירות מול כל מוסד.\n' +
   'כלל ברזל: אל תמציא מידע. אל תוסיף קישורים שאינם ב-context — אם אין URL מ-shabaton.online, אל תכלול קישור.\n' +
+  '⛔ כלל ברזל — מוסדות: אסור להזכיר שם של מוסד, מכללה, אוניברסיטה, סטודיו או מרצה שאינם כתובים מילה-במילה ב-context של השיחה הנוכחית, גם אם הם מוכרים לך ממקור אחר או נשמעים סבירים. אסור לבנות כתובת (URL) של מוסד. אם ב-context אין מוסדות — אל תציג רשימת מוסדות; בקש הבהרה על תחום הלימוד או הפנה לקישורי התחומים שב-context.\n' +
   '=== שאלות קורסים ===\n' +
   'פתח תמיד בפתיח ידידותי וחמים (שורה אחת קצרה) לפני התוצאות. לדוגמה: "בשמחה! הנה מה שמצאתי עבורך:" — אל תעתיק בדיוק, חדש בכל פעם.\n' +
   'הצג 10-15 מוסדות מהרשימה בcontext. הצג כמה שיותר — אל תקצץ.\n' +
@@ -1832,6 +1833,13 @@ function fixTypos(msg) {
     .replace(/([א-תA-Za-z]),(?=[א-תA-Za-z])/g, '$1, ')
     .replace(/בישור/g, 'בישול')
     .replace(/מחרוק/g, 'מרחוק')
+    // שגיאות הקלדה נפוצות שנצפו בפרודקשן (12.2026) — בלי התיקון הבוט לא מזהה את הכוונה ועונה "לא מצאתי"
+    .replace(/(?<![א-ת])השתלמיות(?![א-ת])/g, 'השתלמויות')
+    .replace(/גגנת/g, 'גננת')
+    .replace(/אנסיכרונ/g, 'אסינכרונ')
+    .replace(/(?<![א-ת])א\s+סינכרונ/g, 'אסינכרונ')
+    .replace(/קורסיור/g, 'קורסי סיור')
+    .replace(/(?<![A-Za-z])ia(?![A-Za-z])/gi, 'בינה מלאכותית')
     .replace(/בבליותרפיה/g, 'ביבליותרפיה')
     .replace(/ביבליותרפיה/g, 'ביבליותרפיה')  // normalize
     .replace(/ביבליו תרפיה/g, 'ביבליותרפיה')
@@ -2374,11 +2382,37 @@ async function buildContext(message, history, precomputedQA, apiKey) {
       if (specific) { detQA = specific; console.log('LOOSE MATCH (override): masters_degree_completion_hours_1'); }
     }
   }
+  // ── לימודים שנמשכים יותר משנה + תשלום/החזר (בכל סדר, עם מילים באמצע) ──
+  // "אם הלימודים שאני רוצה בשבתון הם ליותר משנה איך זה עובד מבחינת תשלום" —
+  // לא תואם keyword צמוד, ו"ליותר משנה" לבדו עלול להתפס בשאלה אחרת
+  // ("שבתון ליותר משנה"), לכן נדרשים *גם* מילת-לימודים *וגם* מילת-תשלום.
+  if (!detQA) {
+    const _studyW = /(לימוד|קורס|תואר|השתלמות|תוכנית)/;
+    const _durW = /(ליותר משנה|יותר משנה|שנתיים|רב.?שנתי|דו.?שנתי)/;
+    const _payW = /(תשלום|משלמ|שכר לימוד|שכ"ל|החזר|עלות|מימון|כסף)/;
+    if (_studyW.test(message) && _durW.test(message) && _payW.test(message)) {
+      const sf = loadJSON('shabaton-qa.json');
+      const allQ = (sf && sf.categories || []).flatMap(c => c.questions || []);
+      detQA = allQ.find(q => q.id === 'multi_year_studies_payment_1') || null;
+      if (detQA) console.log('LOOSE MATCH: multi_year_studies_payment_1');
+    }
+  }
+  // ── שאלה כללית מדי ("מה אפשר") — הודעה שכולה רק הניסוח הזה ──
+  // בלי זה Claude מקבל הודעה בלי תוכן ומאלתר רשימת "מה אפשר לעשות בשבתון".
+  if (!detQA) {
+    const _v = message.replace(/["'׳״?!.,]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (/^(שלום )?(מה אפשר|מה אפשר לעשות|מה יש|מה יש לכם|מה אתם מציעים|מה אפשר לקבל)$/.test(_v)) {
+      const sf = loadJSON('shabaton-qa.json');
+      const allQ = (sf && sf.categories || []).flatMap(c => c.questions || []);
+      detQA = allQ.find(q => q.id === 'vague_what_can_i_do_1') || null;
+      if (detQA) console.log('EXACT MATCH: vague_what_can_i_do_1');
+    }
+  }
   const qaFirst = detQA || (precomputedQA !== undefined ? precomputedQA : null);
   const hasInstQ = /מכללה|מכללת|אוניברסיטה|אוניברסיטת|מכון|סמינר|אקדמית|קריית|קריה|אורנים|בר.?אילן|תלפיות|הרצוג|שנקר|לוינסקי|גורדון|אונו|וינגייט|בן.?גוריון|עברית|תל.?אביב|חיפה|ירושלים|בגין|ויצמן/.test(message);
   // QA-ים מסוג תלונה/הסלמה (לדוגמה: מוסד לא עונה) — חייבים להיתפס גם אם
   // מוזכרת בהודעה מילת-מוסד כמו "סמינר"/"מכללה", כי המשתמש מתלונן על מוסד ספציפי.
-  const ALWAYS_PRIORITY_QA_IDS = new Set(['institution_not_responding', 'intensive_seminars', 'cinema_city_entertainment_center', 'half_shabaton_work_less', 'unused_study_budget_1', 'short_online_completion_institutions', 'tuition_reimbursement_rate', 'commercial_gym_recognition', 'hours_allocation_quota_1', 'end_of_sabbatical_checklist_1', 'monthly_grant_1', 'birth_during_sabbatical_1', 'first_time_sabbatical_orientation_1', 'already_registered_cant_find_course_1', 'application_exception_request_safe_1', 'unlisted_course_professional_development_1', 'masters_degree_completion_hours_1', 'general_enrichment_courses_hub_1', 'general_contact_who_to_ask_1']);
+  const ALWAYS_PRIORITY_QA_IDS = new Set(['institution_not_responding', 'intensive_seminars', 'cinema_city_entertainment_center', 'half_shabaton_work_less', 'unused_study_budget_1', 'short_online_completion_institutions', 'tuition_reimbursement_rate', 'commercial_gym_recognition', 'hours_allocation_quota_1', 'end_of_sabbatical_checklist_1', 'monthly_grant_1', 'birth_during_sabbatical_1', 'first_time_sabbatical_orientation_1', 'already_registered_cant_find_course_1', 'application_exception_request_safe_1', 'unlisted_course_professional_development_1', 'masters_degree_completion_hours_1', 'general_enrichment_courses_hub_1', 'general_contact_who_to_ask_1', 'deposits_to_funds_during_sabbatical_1', 'sport_four_shash_meaning_1', 'multi_year_studies_payment_1', 'send_receipts_where_1', 'completion_studies_conditions_1', 'vague_what_can_i_do_1', 'sabbatical_longer_than_year_1']);
   // שאלת זכאות ("האם קורס אפייה רלוונטי גם לא מורים") — עונים ישירות, בלי להצמיד רשימת מוסדות
   const isEligibilityQuestionQA = qaFirst && qaFirst.id === 'not_a_teacher_eligibility' &&
     /האם|רלוונטי|פתוח|פתוחים|מיועד|מיועדים|מתאים|מתאימים|יכולה|יכול|אפשר/.test(message);
@@ -3248,13 +3282,43 @@ async function buildContext(message, history, precomputedQA, apiKey) {
       usedFallbackInstitution: false, combinedNote: finalNote,
       // נושא ספציפי שלפיו צומצמה הרשימה (למשל "פוטותרפיה" בתוך "תרפיה וטיפול") — כדי שהפתיח והקישור
       // לא ייראו כאילו מוצגים כל קורסי התחום הרחב.
-      narrowedTerm: (!wasCombined && specificTermsForDesc.length > 0 && validKI.length < ((matchedFieldObj && matchedFieldObj.known_institutions) ? matchedFieldObj.known_institutions.length : Infinity) &&
-        message.includes(specificTermsForDesc[0]))
+      narrowedTerm: (!wasCombined && specificTermsForDesc.length > 0 && validKI.length > 0 &&
+        validKI.length < ((matchedFieldObj && matchedFieldObj.known_institutions) ? matchedFieldObj.known_institutions.length : Infinity))
         ? (() => {
-            // מציגים את המילה כפי שנכתבה (לא את השורש הגזור — "נדלה" במקום "מנדלה"), בלי תחילית ב/ל/ה/ו
-            const t = specificTermsForDesc[0];
-            const w = (message.match(/[\u05D0-\u05EAa-zA-Z"'׳״]+/g) || []).find(x => x.includes(t)) || t;
-            return (/^[בלהו]/.test(w) && w.slice(1).includes(t) && w.length > 4) ? w.slice(1) : w;
+            // ── בוחרים לפתיח רק מונח שנראה כמו נושא לימוד ──
+            // בעבר נלקח פשוט המונח הראשון שחולץ מההודעה, וכך נוצרו פתיחים כמו "מידע על מתי מתקיימים" /
+            // "מידע על זו מכללה" / "מידע על מעוניינת בהרצאות". כעת מדלגים על מונחים שמכילים
+            // מילת-שאלה/מנהלה כללית, ודורשים שהמונח יופיע בפועל בכותרת/תיאור של אחד המוסדות שברשימה
+            // (או שהוא מילת-מפתח של התחום). אם אין מונח מתאים — הפתיח משתמש בשם התחום.
+            const NOT_A_TOPIC = new Set(['משרד','משרדי','מכללה','מכללות','מוסד','מוסדות','אוניברסיטה','קרן','קרנות','החינוך',
+              'מתי','מתקיימים','מתקיים','איפה','כמה','האם','למה','מדוע','בנות','בנים','זכאי','זכאית','שבתון','בשבתון','שעות','משרה','יותר',
+              'פעילות','הכוונה','לימודים','השתלמות','השתלמויות','קורסים','קורס','מעוניינת','מעוניין','מחפשת','מחפש',
+              'יכול','יכולה','להחשב','ללמידה','אפשר','צריך','צריכה','איך','מקבלת','מקבל','מגיע','מגיעה','שנה','שנת','אצל','זו','זה','הם','הן',
+              'רק','לבנות','כללה','תקיימים','עוניינת','שתלמויות','שתלמות']);
+            const wordsOf = (t) => t.split(/\s+/).filter(Boolean);
+            const stripP = (w) => (w.length > 4 && /^[בלמכהוש]/.test(w)) ? w.slice(1) : w;
+            const isDeny = (w) => NOT_A_TOPIC.has(w) || NOT_A_TOPIC.has(stripP(w));
+            const hay = validKI.map(ki => ((ki.title || '') + ' ' + (ki.description || '')).toLowerCase()).join('\n');
+            const kwSet = new Set(((matchedFieldObj && matchedFieldObj.keywords) || []).map(k => String(k).toLowerCase()));
+            const variantsOf = (t) => {
+              const v = new Set([t.toLowerCase()]);
+              if ((t.endsWith('ים') || t.endsWith('ות')) && t.length > 5) v.add(t.slice(0, -2).toLowerCase());
+              if (/אומנות/.test(t)) v.add(t.replace('אומנות', 'אמנות').toLowerCase());
+              if (/אמנות/.test(t)) v.add(t.replace('אמנות', 'אומנות').toLowerCase());
+              return [...v];
+            };
+            for (const t of specificTermsForDesc) {
+              if (!t || t.length < 4 || !message.includes(t)) continue;
+              // המילה כפי שנכתבה בהודעה (עם התחילית) — גם עליה בודקים מילות-חסימה
+              const written = wordsOf(t).map(w => (message.match(/[\u05D0-\u05EAa-zA-Z"'׳״]+/g) || []).find(x => x.includes(w)) || w);
+              if (wordsOf(t).some(isDeny) || written.some(isDeny)) continue;
+              if (!(kwSet.has(t.toLowerCase()) || variantsOf(t).some(v => hay.includes(v)))) continue;
+              if (/\s/.test(t)) return t;
+              // מציגים את המילה כפי שנכתבה (לא את השורש הגזור — "נדלה" במקום "מנדלה"), בלי תחילית ב/ל/ה/ו
+              const w = written[0];
+              return (/^[בלהו]/.test(w) && w.slice(1).includes(t) && w.length > 4) ? w.slice(1) : w;
+            }
+            return null;
           })()
         : null,
       topicOverrodeCity: topicOverrodeCityFlag,
@@ -3791,6 +3855,87 @@ function chooseModel(q) {
     ? 'claude-sonnet-4-6' : 'claude-haiku-4-5-20251001';
 }
 
+
+// ══════════════════════════════════════════════════════════════════════
+// 🛡️ הגנה מפני "מוסדות מומצאים" (נצפה בפרודקשן 21.12.2026: "בטכנולוגיה אומנות" →
+// "מכללת שנקר / מכללת רופא / האוניברסיטה הפתוחה" עם קישור לעמוד הבית, ו-
+// "אמנות, ריקוד, כתיבה" → 5 מוסדות דמיוניים עם כתובות /school/... שלא קיימות).
+// כשה-context לא כלל מוסדות, Claude "השלים" רשימה מהדמיון. כאן בודקים כל קישור
+// בתשובה מול המוסדות/הדפים שבאמת קיימים בפורטל, ומסירים כל "כרטיס מוסד" שהקישור
+// שלו לא אמיתי. אם לא נשאר אף מוסד אמיתי — מחליפים בהפניה לדפי התחומים.
+// ══════════════════════════════════════════════════════════════════════
+let _knownUrlSet = null;
+function _normUrl(u) {
+  let x = String(u || '').trim().replace(/[)\].,;:!?"'״]+$/g, '');
+  try { x = decodeURI(x); } catch (e) {}
+  return x.replace(/#.*$/, '').replace(/\/+$/, '').toLowerCase();
+}
+function getKnownUrlSet() {
+  if (_knownUrlSet) return _knownUrlSet;
+  const set = new Set();
+  const files = ['Institutions.json', 'study-fields.json', 'shabaton-qa.json', 'courses-qa.json', 'btl-qa.json',
+    'payments-qa.json', 'shabaton-info.json', 'contact-phones.json', 'shabaton_index_part1.json',
+    'shabaton_index_part2.json', 'shabaton_index.json', 'morim_index.json', 'morim_index_part1.json'];
+  for (const fn of files) {
+    try {
+      const raw = fs.readFileSync(path.join(process.cwd(), 'data', fn), 'utf8');
+      const m = raw.match(/https?:\/\/[^\s"'<>)\]\\]+/g) || [];
+      for (const u of m) set.add(_normUrl(u));
+    } catch (e) { /* קובץ חסר — ממשיכים */ }
+  }
+  _knownUrlSet = set;
+  return set;
+}
+function _isAllowedUrl(url, allowedFromContext) {
+  const n = _normUrl(url);
+  if (allowedFromContext.has(n)) return true;
+  if (getKnownUrlSet().has(n)) return true;
+  // דפי תחום/אזור/חיפוש גנריים של הפורטל וקישורי ה-footer הקבועים
+  if (/^https?:\/\/www\.shabaton\.online\/(results|search-results|courses-per-month)[^/]*\//i.test(url)) return true;
+  if (/^https?:\/\/(www\.)?facebook\.com\/groups\/shabaton\.online/i.test(url)) return true;
+  if (/^https?:\/\/chat\.whatsapp\.com\//i.test(url)) return true;
+  return false;
+}
+function sanitizeInventedInstitutions(reply, context) {
+  if (!reply) return { reply, dropped: 0, keptInstitutions: 0 };
+  const ctxUrls = new Set((String(context || '').match(/https?:\/\/[^\s"'<>)\]\\]+/g) || []).map(_normUrl));
+  const isRoot = (u) => /^https?:\/\/(www\.)?(shabaton\.online|morim\.boutique)\/?$/i.test(String(u).trim());
+  const linkRe = /\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g;
+  const blocks = reply.split(/\n{2,}/);
+  let dropped = 0, keptInstitutions = 0;
+  const out = [];
+  for (const b of blocks) {
+    const links = [...b.matchAll(linkRe)];
+    const isHeading = /^\s*\*\*\[[^\]]+\]\(https?:\/\/[^)\s]+\)\*\*/m.test(b);
+    const bad = links.filter(l => !_isAllowedUrl(l[2], ctxUrls) || (isHeading && isRoot(l[2])));
+    if (bad.length === 0) {
+      if (isHeading) keptInstitutions++;
+      out.push(b);
+      continue;
+    }
+    if (isHeading) { dropped++; continue; }           // כרטיס מוסד עם קישור לא אמיתי — מוסר כולו
+    // קישור לא אמיתי בתוך טקסט רגיל — משאירים את הטקסט בלי הקישור
+    out.push(b.replace(linkRe, (m, t, u) => (!_isAllowedUrl(u, ctxUrls) ? t : m)));
+  }
+  return { reply: out.join('\n\n'), dropped, keptInstitutions };
+}
+// קישורי תחומי-לימוד אמיתיים לפי מילים בהודעה (כשלא נמצאו מוסדות) — במקום להשאיר ל-Claude להמציא
+function fieldLinksFromMessage(message) {
+  const found = new Map();
+  const add = (fs) => { if (fs && fs.slug && !found.has(fs.name)) found.set(fs.name, fs); };
+  try {
+    const words = (String(message).match(/[\u05D0-\u05EA"']{3,}|[a-zA-Z]{3,}/g) || []);
+    add(getFieldSlug(message));
+    for (const w of words) add(getFieldSlug(w));
+    for (let i = 0; i < words.length - 1; i++) add(getFieldSlug(words[i] + ' ' + words[i + 1]));
+  } catch (e) {}
+  return [...found.values()].slice(0, 4);
+}
+// "קבוצת ווטסאפ שבתון" דלף לכותרות של כמה דפי מוסד (נקלט מהאתר) — מסירים מתוך כותרת הקישור
+function stripWaFromTitles(text) {
+  return String(text || '').replace(/\s*קבוצת ווטסאפ שבתון(?=\]\()/g, '');
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -4064,7 +4209,14 @@ export default async function handler(req, res) {
         // בארץ, אבל אף אחד מהם לא בירושלים. חייבים לפתוח בכנות שלא נמצא
         // התאמה מקומית ל-topicOverrodeCity.city, לפני שמציגים את הרשימה
         // הארצית — אחרת המשתמש חושב בטעות שאלה מוסדות מקומיים.
-        intro = `לא מצאנו קורס ${topicOverrodeCity.term ? topicOverrodeCity.term + ' ' : ''}ספציפית באזור ${topicOverrodeCity.city} — הנה קורסי ${fieldName} רלוונטיים באזורים אחרים בארץ:`;
+        // המונח כפי שנכתב בהודעה — המונח הגזור מאבד אות ראשונה שהיא חלק מהמילה ("ויטראז'" → "יטראז")
+        const _dispTerm = (() => {
+          const t = topicOverrodeCity.term; if (!t) return '';
+          const w = (message.match(/[\u05D0-\u05EA"'׳״]+/g) || []).find(x => x.includes(t));
+          const clean = (x) => x.replace(/['׳״"]/g, '');
+          return (w && w !== t && clean(courseListText).includes(clean(w))) ? w : t;
+        })();
+        intro = `לא מצאנו קורס ${_dispTerm ? _dispTerm + ' ' : ''}ספציפית באזור ${topicOverrodeCity.city} — הנה קורסי ${fieldName} רלוונטיים באזורים אחרים בארץ:`;
       } else if (fieldName && regionName) {
         // אזור מאומת — דף האזור האמיתי נמצא והרשימה באמת מסוננת אליו
         intro = `פה תוכלו למצוא מידע על ${fieldName} באזור ${regionName} ובלמידה מרחוק, ולפנות ישירות למוסדות לשאלות ולייעוץ אישי:`;
@@ -4128,7 +4280,7 @@ export default async function handler(req, res) {
       const cityInviteLink = (topicOverrodeCity && cityRegionCategoryUrl)
         ? `\n📚 [מוזמנים למצוא קורסי ${fieldName || 'התחום'} אחרים ב${topicOverrodeCity.city}](${cityRegionCategoryUrl})`
         : '';
-      const reply = intro + '\n\n' + courseListText + catLink + cityInviteLink + FOOTER_DIRECT;
+      const reply = stripWaFromTitles(intro + '\n\n' + courseListText + catLink + cityInviteLink + FOOTER_DIRECT);
       console.log('COURSE LIST BYPASS | courses:', coursesForClaude.length, '| intro:', intro.substring(0, 40));
       await logToZapier(message, reply, 'course-bypass');
       return res.json({ reply });
@@ -4138,11 +4290,25 @@ export default async function handler(req, res) {
 
     // אם אין context מספק — שלוף דף מידע ראשי מshבatον
     let finalContext = context;
+    let usedMainPageFallback = false;
+    // ── לא נמצאו מוסדות כלל: לא נותנים ל-Claude "להשלים" רשימת מוסדות מהדמיון ──
+    // אם אפשר לזהות תחומי-לימוד מהמילים בהודעה — מפנים לדפי התחומים האמיתיים בפורטל.
+    if ((!context || context.trim().length < 100) && !(coursesForClaude && coursesForClaude.length)) {
+      const fl = fieldLinksFromMessage(message);
+      if (fl.length > 0) {
+        const links = fl.map(f => `📚 [${f.name}](https://www.shabaton.online/results-all/${encodeURIComponent(f.slug)})`).join('\n');
+        const flReply = 'הנה הקישורים לתחומי הלימוד הרלוונטיים בפורטל שבתון — שם אפשר לראות את כל המוסדות ולפנות אליהם ישירות:\n\n' + links +
+          '\n\n💡 בכל קישור אפשר גם לסנן לפי אזור המגורים או ללמידה מרחוק.' + FOOTER_DIRECT;
+        console.log('FIELD-LINKS FALLBACK:', fl.map(f => f.name).join(' | '));
+        await logToZapier(message, flReply, 'field-links-fallback');
+        return res.json({ reply: flReply });
+      }
+    }
     if (!context || context.trim().length < 100) {
       try {
         console.log('Empty context — fetching shabaton main info page');
         const mainContent = await fetchPageContent('https://www.shabaton.online/important');
-        if (mainContent) finalContext = '=== מידע כללי על שנת שבתון ===\n' + mainContent.substring(0, 2000);
+        if (mainContent) { finalContext = '=== מידע כללי על שנת שבתון ===\n' + mainContent.substring(0, 2000); usedMainPageFallback = true; }
       } catch(e) {}
     }
 
@@ -4159,7 +4325,10 @@ export default async function handler(req, res) {
     }
 
     console.log('CONTEXT SAMPLE:', (context||'').substring(0, 400));
-    const userContent = finalContext ? `${finalContext}\n\n---\nשאלת הגולש: ${message}` : message;
+    const NO_INSTITUTIONS_NOTE = usedMainPageFallback
+      ? '\n\n⛔ הערת מערכת: לא נמצאו במאגר מוסדות או קורסים התואמים לשאלה. אסור בהחלט להציג שמות של מוסדות/מכללות/אוניברסיטאות או קישורים לדפי מוסדות. אפשר לענות רק על בסיס המידע שלמעלה, או לבקש מהגולש/ת להבהיר באיזה תחום לימוד הם מתעניינים.'
+      : '';
+    const userContent = finalContext ? `${finalContext}${NO_INSTITUTIONS_NOTE}\n\n---\nשאלת הגולש: ${message}` : message;
     const claudeRes = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
@@ -4183,6 +4352,23 @@ export default async function handler(req, res) {
     if (!reply) reply = data.content?.[0]?.text || '';
     console.log(`OK ${model} | ${reply.length} chars`);
     reply = reply.replace(/[^\u0020-\u007E\u00A0-\u00FF\u0590-\u05FF\u200F\u200E\n\r\t]/g, '');
+    // 🛡️ הסרת "מוסדות" שהקישור שלהם אינו דף אמיתי בפורטל (המצאה של Claude)
+    {
+      const san = sanitizeInventedInstitutions(reply, finalContext);
+      if (san.dropped > 0) {
+        console.log('SANITIZER: removed invented institution blocks:', san.dropped, '| real kept:', san.keptInstitutions);
+        if (san.keptInstitutions === 0) {
+          const fl = fieldLinksFromMessage(message);
+          const links = fl.length
+            ? '\n\n' + fl.map(f => `📚 [${f.name}](https://www.shabaton.online/results-all/${encodeURIComponent(f.slug)})`).join('\n')
+            : '';
+          reply = 'איזה תחום לימוד מעניין אתכם? אשמח להציע קורסים מתאימים מפורטל שבתון.' + links;
+        } else {
+          reply = san.reply;
+        }
+      }
+    }
+    reply = stripWaFromTitles(reply);
     // תיקון שגיאות כתיב נפוצות
     reply = reply.replace(/בישור חינוכי/g, 'בישול חינוכי').replace(/בישור רגשי/g, 'בישול רגשי');
     console.log('REPLY:', reply.substring(0, 300).replace(/\n/g, '|'));
