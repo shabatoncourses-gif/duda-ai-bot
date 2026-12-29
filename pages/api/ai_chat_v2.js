@@ -1667,7 +1667,10 @@ function getCourseDates(message, filterUrls) {
 
   if (targetMonth) {
     // חפש כל קורסים בחודש זה
-    const yr = targetYear || '2026';
+    // ברירת מחדל לשנה: המופע הקרוב של החודש (לא '2026' קבוע — בדצמבר 2026
+    // "פברואר" הוא פברואר 2027, ובלי זה לא נמצאו פתיחות בכלל).
+    const _now = new Date();
+    const yr = targetYear || String(parseInt(targetMonth, 10) < (_now.getMonth() + 1) ? _now.getFullYear() + 1 : _now.getFullYear());
     const key = yr + '-' + targetMonth;
     for (const c of data.courses) {
       if (filterUrls && filterUrls.length > 0 && !filterUrls.includes(c.url)) continue;
@@ -1773,6 +1776,32 @@ function getCourseDates(message, filterUrls) {
   }
 
   return null;
+}
+
+// ── שורות פתיחה שמזכירות עיר מסוימת (למשל "סמינר אילת ... 7-9.2.2027") ──
+// date_text ב-course-dates.json הוא רצף שורות: שורת תאריך ואחריה שם הקורס.
+// מחזיר רשימת {url,title,line} של פתיחות שבהן מוזכרת העיר, ואם נמסר חודש
+// (מספר 1-12) — רק פתיחות בחודש הזה.
+function cityOpeningLines(urls, city, monthNum) {
+  const data = loadJSON('course-dates.json');
+  if (!data || !data.courses || !city) return [];
+  const cityN = normHe(city);
+  const out = [];
+  for (const c of data.courses) {
+    if (!urls.includes(c.url)) continue;
+    for (const o of (c.openings || [])) {
+      if (monthNum && parseInt((o.month || '').split('-')[1], 10) !== monthNum) continue;
+      const lines = (o.date_text || '').split('\n').map(l => l.trim()).filter(Boolean);
+      for (let i = 0; i < lines.length; i++) {
+        if (!normHe(lines[i]).includes(cityN)) continue;
+        // שורת התאריך היא השורה שלפני שם הקורס (אם היא נראית כתאריך)
+        const prev = i > 0 ? lines[i - 1] : '';
+        const dateLine = /\d/.test(prev) && prev.length < 30 ? prev : '';
+        out.push({ url: c.url, title: c.title, line: (dateLine ? dateLine + ' — ' : '') + lines[i] });
+      }
+    }
+  }
+  return out;
 }
 
 // ── תיקון שגיאות כתיב נפוצות ─────────────────────────
@@ -3760,6 +3789,31 @@ async function buildContext(message, history, precomputedQA, apiKey) {
           }
         }
         console.log(`CITY-NO-FIELD institutions in "${mentionedCityForNoField}":`, cityInstitutions.length);
+        // תיאור המוסד מזכיר את העיר (למשל סמינרים באילת של איגוד ערים/עתיד ירוק/חמדת)
+        // אף שעמודת ה-locations שלו לא כוללת אותה — משלימים רק כשיש מעט תוצאות.
+        if (cityInstitutions.length < 3) {
+          const cityN = normHe(mentionedCityForNoField);
+          for (const sfItem of (sfAll ? sfAll.studyFields || [] : [])) {
+            for (const ki of (sfItem.known_institutions || [])) {
+              if (cityInstitutions.length >= 6) break;
+              if (!seenUrls.has(ki.url) && (ki.url || '').match(/shabaton\.online|morim\.boutique/) &&
+                  normHe(cleanDescription(ki.description || '')).includes(cityN)) {
+                cityInstitutions.push({ ...ki, fieldName: sfItem.name, _byDesc: true });
+                seenUrls.add(ki.url);
+              }
+            }
+          }
+          console.log('CITY-NO-FIELD + by description:', cityInstitutions.length);
+        }
+        // שאלה על סמינר בעיר: מעדיפים מוסדות שהתיאור שלהם מזכיר גם סמינר וגם את העיר
+        if (/סמינר/.test(message)) {
+          const cityN2 = normHe(mentionedCityForNoField);
+          const sem = cityInstitutions.filter(ki => {
+            const d = normHe(cleanDescription(ki.description || ''));
+            return d.includes(cityN2) && d.includes('סמינר');
+          });
+          if (sem.length > 0) cityInstitutions = sem;
+        }
       }
 
       let directReply;
@@ -3770,8 +3824,20 @@ async function buildContext(message, history, precomputedQA, apiKey) {
           const cleanDesc = smartTruncate(cleanDescription(ki.description), 400).trim();
           return `**[${ki.title}](${ki.url})**\n${cleanDesc ? cleanDesc + '\n' : ''}[פנו למידע ולייעוץ אישי](${ki.url})`;
         }).join('\n\n');
-        directReply = `פה תוכלו למצוא מידע על קורסים ב${cityName}, ולפנות ישירות למוסדות לשאלות ולייעוץ אישי:\n\n` +
-          kiText + '\n\n' +
+        // מועדי פתיחה מוזכרים-עיר (למשל "7-9.2.2027 — אילת ... (לאונרדו ריזורט)"),
+        // מסוננים לחודש שהגולש הזכיר, אם הזכיר.
+        let datesBlock = '';
+        {
+          const _mm = { 'ינואר': 1, 'פברואר': 2, 'מרץ': 3, 'אפריל': 4, 'מאי': 5, 'יוני': 6, 'יולי': 7, 'אוגוסט': 8, 'ספטמבר': 9, 'אוקטובר': 10, 'נובמבר': 11, 'דצמבר': 12 };
+          const mName = Object.keys(_mm).find(n => message.includes(n));
+          const lines = cityOpeningLines(cityInstitutions.map(k => k.url), cityName, mName ? _mm[mName] : null);
+          if (lines.length > 0) {
+            datesBlock = `📅 **מועדים ב${cityName}${mName ? ' ב' + mName : ''} לפי הפורטל:**\n` +
+              lines.map(l => `• ${l.line} — [${l.title}](${l.url})`).join('\n') + '\n\n';
+          }
+        }
+        directReply = `פה תוכלו למצוא מידע על ${/סמינר/.test(message) ? 'סמינרים' : 'קורסים'} ב${cityName}, ולפנות ישירות למוסדות לשאלות ולייעוץ אישי:\n\n` +
+          datesBlock + kiText + '\n\n' +
           `📚 [לכל הקורסים — חיפוש לפי אזור ותחום](https://www.shabaton.online/search-courses)` + footer;
       } else {
         // לא נמצאו מוסדות ספציפיים לעיר — מפנים לדף חיפוש כללי
