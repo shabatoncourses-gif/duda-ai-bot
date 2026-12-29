@@ -3835,6 +3835,17 @@ async function buildContext(message, history, precomputedQA, apiKey) {
             datesBlock = `📅 **מועדים ב${cityName}${mName ? ' ב' + mName : ''} לפי הפורטל:**\n` +
               lines.map(l => `• ${l.line} — [${l.title}](${l.url})`).join('\n') + '\n\n';
           }
+          // הגולש ציין חודש ונמצאו מועדים תואמים → מציגים רק את המוסדות שיש להם מועד כזה
+          // (בלי זה "אילת ב7 בפברואר" הציג גם תואר שני ושאר המוסדות שמזכירים את אילת).
+          if (mName && lines.length > 0) {
+            const dateUrls = new Set(lines.map(l => l.url));
+            const narrowed = cityInstitutions.filter(k => dateUrls.has(k.url));
+            if (narrowed.length > 0) cityInstitutions = narrowed;
+            kiText = cityInstitutions.map(ki => {
+              const cleanDesc = smartTruncate(cleanDescription(ki.description), 400).trim();
+              return `**[${ki.title}](${ki.url})**\n${cleanDesc ? cleanDesc + '\n' : ''}[פנו למידע ולייעוץ אישי](${ki.url})`;
+            }).join('\n\n');
+          }
         }
         directReply = `פה תוכלו למצוא מידע על ${/סמינר/.test(message) ? 'סמינרים' : 'קורסים'} ב${cityName}, ולפנות ישירות למוסדות לשאלות ולייעוץ אישי:\n\n` +
           datesBlock + kiText + '\n\n' +
