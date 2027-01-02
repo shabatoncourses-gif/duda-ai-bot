@@ -45,6 +45,7 @@ jobs:
         node scripts/autoBuildIndex.js Shabaton "https://www.shabaton.online/akademon"
         node scripts/autoBuildIndex.js Shabaton "https://www.shabaton.online/asa_ma"
         node scripts/autoBuildIndex.js Shabaton "https://www.shabaton.online/assif-pub"
+        node scripts/autoBuildIndex.js Shabaton "https://www.shabaton.online/back-to-life"
         node scripts/autoBuildIndex.js Shabaton "https://www.shabaton.online/beitberl/masters-degree"
         node scripts/autoBuildIndex.js Shabaton "https://www.shabaton.online/beitberl/morim"
         node scripts/autoBuildIndex.js Shabaton "https://www.shabaton.online/beitissie"
